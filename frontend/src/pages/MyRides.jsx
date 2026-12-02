@@ -137,11 +137,15 @@ export default function MyRides() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.state]);
 
-  // After posting, /myrides?ride=<id> scrolls to the new ride and outlines
-  // it briefly, then drops the parameter.
+  // After posting (or opening an alert), /myrides?ride=<id> scrolls to that
+  // ride and outlines it briefly, then drops the parameter. Prefer a posted
+  // card; fall back to a requested one for rider-facing alerts.
   useEffect(() => {
     if (!newRideId || !rides) return;
-    const key = `posted-${newRideId}`;
+    const candidates = [`posted-${newRideId}`, `requested-${newRideId}`];
+    const key =
+      candidates.find((k) => document.querySelector(`[data-ride-id="${k}"]`)) ||
+      candidates[0];
     document
       .querySelector(`[data-ride-id="${key}"]`)
       ?.scrollIntoView({ block: "center", behavior: "smooth" });

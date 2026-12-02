@@ -7,6 +7,7 @@ const toNotif = (row) => ({
   notification_time: row[2],
   subject: row[3],
   status: row[4],
+  ride_id: row[5] ?? null,
 });
 
 // Notification data for the nav bar: loads on mount, refreshes in the
@@ -14,6 +15,7 @@ const toNotif = (row) => ({
 // actions. Moved out of Navbar.jsx unchanged (TIG-340).
 export default function useNotifications() {
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState(null);
   const [newNotifications, setNewNotifications] = useState([]);
   const [pastNotifications, setPastNotifications] = useState([]);
 
@@ -21,6 +23,7 @@ export default function useNotifications() {
   const fetchNotifs = async (silent = false) => {
     if (!silent) {
       setIsLoading(true);
+      setError(null);
     }
     try {
       const response = await fetch("/api/notifications", {
@@ -34,12 +37,17 @@ export default function useNotifications() {
       const data_response = await response.json();
       setNewNotifications(data_response.new_notifs.map(toNotif));
       setPastNotifications(data_response.past_notifs.map(toNotif));
-      setIsLoading(false);
-    } catch (error) {
-      console.error("Error fetching notifications:", error);
+      setError(null);
+    } catch (err) {
+      console.error("Error fetching notifications:", err);
       if (!silent) {
-        alert("Failed to load notifications.");
+        setError(
+          "We couldn't load alerts. Check your connection and try again."
+        );
       }
+    }
+    if (!silent) {
+      setIsLoading(false);
     }
   };
 
@@ -65,11 +73,11 @@ export default function useNotifications() {
             `Failed to mark notification as read: ${response.status}`
           );
         }
-      } catch (error) {
-        console.error(error);
+      } catch (err) {
+        console.error(err);
       }
     }
-    await fetchNotifs();
+    await fetchNotifs(true);
   };
 
   const clearAll = async () => {
@@ -82,10 +90,10 @@ export default function useNotifications() {
       if (!response.ok) {
         throw new Error(`Failed to clear notifications`);
       }
-    } catch (error) {
-      console.error(error);
+    } catch (err) {
+      console.error(err);
     }
-    await fetchNotifs();
+    await fetchNotifs(true);
   };
 
   const markAllRead = async () => {
@@ -99,16 +107,17 @@ export default function useNotifications() {
       if (!response.ok) {
         throw new Error(`Failed to mark all notifications as read`);
       }
-    } catch (error) {
-      console.error(error);
+    } catch (err) {
+      console.error(err);
     }
-    await fetchNotifs();
+    await fetchNotifs(true);
   };
 
   return {
     newNotifications,
     pastNotifications,
     isLoading,
+    error,
     hasUnread: newNotifications.length > 0,
     fetchNotifs,
     handleReadNotif,
