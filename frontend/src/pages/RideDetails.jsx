@@ -330,8 +330,9 @@ function PickupCard({ ride, className = "" }) {
   );
 }
 
-// No Figma frame for loading here: the page's layout drawn with the Figma
-// "Skeleton/Block" (211:179).
+// No Figma frame for loading here: the article card of the loaded page drawn
+// with the Figma "Skeleton/Block" (211:179). The Pickup aside is drawn beside
+// it on desktop so the two-column layout doesn't jump when data arrives.
 function DetailsSkeleton() {
   return (
     <div className="flex flex-col gap-4" aria-hidden="true">
@@ -402,9 +403,19 @@ export default function RideDetails() {
     content = (
       <div
         aria-busy="true"
-        className="md:bg-surface md:border md:border-line-strong md:rounded-lg md:p-5"
+        className="flex flex-col md:flex-row md:items-start gap-6"
       >
-        <DetailsSkeleton />
+        <div className="md:w-[682px] md:shrink md:bg-lift-surface md:border md:border-lift-border-strong md:rounded-lg md:p-5">
+          <DetailsSkeleton />
+        </div>
+        <div
+          className="hidden md:flex flex-1 min-w-0 flex-col gap-2 bg-lift-surface border border-lift-border-strong rounded-lg p-5"
+          aria-hidden="true"
+        >
+          <SkeletonBlock className="h-6 w-3/4" />
+          <SkeletonBlock className="h-5 w-full" />
+          <SkeletonBlock className="h-5 w-1/3" />
+        </div>
         <span className="sr-only">Loading ride…</span>
       </div>
     );
