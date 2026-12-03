@@ -1,5 +1,4 @@
 import { buttonClasses } from "../styles/buttonClasses";
-import { statusPillStyling } from "../utils/utils";
 
 export default function Button({
   onClick,
@@ -7,7 +6,6 @@ export default function Button({
   disabled,
   className = "",
   children,
-  status = "",
   variant,
   size,
   type,
@@ -33,12 +31,9 @@ export default function Button({
     );
   }
 
-  const buttonStyling = statusPillStyling[status]
-    ? `px-3 rounded-full ${statusPillStyling[status]}`
-    : "";
-  // real actions get a 44px tap target on phones; status pills and empty
-  // placeholder buttons keep their size
-  const isAction = !status && Boolean(children);
+  // real actions get a 44px tap target on phones; empty placeholder
+  // buttons keep their size
+  const isAction = Boolean(children);
 
   const disabledStyling =
     "bg-zinc-100 text-zinc-400 hover:text-zinc-400 hover:bg-zinc-100";
@@ -47,9 +42,7 @@ export default function Button({
     <button
       type={type}
       onClick={onClick}
-      className={`py-1.5 px-3 font-medium ${
-        buttonStyling ? buttonStyling : "px-2.5 rounded-md"
-      } ${isAction ? "max-md:min-h-11" : ""} ${className} ${
+      className={`py-1.5 px-3 font-medium px-2.5 rounded-md ${isAction ? "max-md:min-h-11" : ""} ${className} ${
         disabled
           ? `${disabledStyling}
            cursor-not-allowed hover:bg-zinc-100`

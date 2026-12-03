@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import useAutoRefresh from "./useAutoRefresh";
 
-// Fired after the user creates a ride (from the navbar) so open pages refresh.
+// Fired after a ride changes (accept, deny, or create) so open pages refresh.
 export const RIDES_CHANGED_EVENT = "tigerlift:rides-changed";
 
 export const notifyRidesChanged = () =>
@@ -22,13 +22,13 @@ export default function useRidesData() {
   const [dashboard, setDashboard] = useState(null);
   const [myRides, setMyRides] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(false); // first load failed
 
   // silent: refresh without showing loading or replacing data with an error
   const load = useCallback(async ({ silent = false } = {}) => {
     if (!silent) {
       setIsLoading(true);
-      setError(null);
+      setError(false);
     }
     try {
       const [dashboardData, myRidesData] = await Promise.all([
@@ -37,13 +37,11 @@ export default function useRidesData() {
       ]);
       setDashboard(dashboardData);
       setMyRides(myRidesData);
-      setError(null);
+      setError(false);
     } catch (err) {
       console.error("Error loading rides:", err);
       if (!silent) {
-        setError(
-          "We couldn't load rideshares. Check your connection and try again."
-        );
+        setError(true);
       }
     }
     if (!silent) {

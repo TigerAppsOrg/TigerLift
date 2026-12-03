@@ -33,20 +33,6 @@ a:hover {
   color: var(--color-text-primary);
 }
 
-/* Google autocomplete search and dest fields */
-.pac-target-input#searchOrigin,
-.pac-target-input#searchDest {
-  width: 300px !important;
-}
-
-/* Google autocomplete search and dest fields */
-@media (max-width: 1248px) {
-  .pac-target-input#searchOrigin,
-  .pac-target-input#searchDest {
-    width: 100% !important; /* Adjust for smaller screens */
-  }
-}
-
 /* Google autocomplete dropdown container */
 .pac-container {
   border-radius: 6px;
@@ -67,34 +53,8 @@ a:hover {
   input,
   textarea,
   select,
-  .ant-input,
-  .ant-picker .ant-picker-input > input,
-  .tl-select__input-container,
-  .tl-select__single-value,
-  .tl-select__placeholder {
+  .ant-picker .ant-picker-input > input {
     font-size: 16px !important;
-  }
-
-  /* 44px tap targets for the capacity dropdown */
-  .tl-select__control {
-    min-height: 44px !important;
-  }
-
-  .tl-select__option {
-    min-height: 44px;
-    display: flex;
-    align-items: center;
-  }
-
-  /* taller note box so the whole placeholder fits. antd 5 puts the inline
-     80px height on the bordered affix wrapper, so size that too, not just the
-     inner textarea (otherwise WebKit draws the 4th line below the border). */
-  .ant-input-textarea-affix-wrapper.ant-input-textarea-show-count {
-    height: auto !important;
-    min-height: 128px;
-  }
-  .ant-input-textarea-show-count textarea.ant-input {
-    min-height: 128px;
   }
 
   /* date picker popup: wider panel so the header stays on one line

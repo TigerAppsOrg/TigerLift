@@ -7,13 +7,15 @@ import { formatRideDay, formatRideTime, getSeatsOpen } from "../../utils/rides";
 // component (node 134:1140, State=Pending). Accept and Deny call
 // onRespond("accept" | "reject"). Accept/Deny use the Request Card success
 // and danger button variants (node 132:1596). The design's class year /
-// college and "10m ago" aren't stored yet, so they're left out.
+// college and "10m ago" aren't stored yet, so they're left out. `disabled`
+// blocks both buttons while another request on the page is being answered.
 export default function RideRequestCard({
   ride,
   fullName,
   note,
   onRespond,
   isResponding = false,
+  disabled = false,
   showRide = true,
   compact = false,
 }) {
@@ -80,7 +82,7 @@ export default function RideRequestCard({
           className={compact ? "px-4 py-2" : "px-8 py-4"}
           onClick={() => onRespond("accept")}
           loading={isResponding}
-          disabled={isFull}
+          disabled={disabled || isFull}
           aria-label={`Accept ${fullName}`}
         >
           Accept
@@ -90,6 +92,7 @@ export default function RideRequestCard({
           className={compact ? "px-4 py-2" : "px-4 self-stretch"}
           onClick={() => onRespond("reject")}
           loading={isResponding}
+          disabled={disabled}
           aria-label={`Deny ${fullName}`}
         >
           Deny

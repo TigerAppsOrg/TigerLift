@@ -1,18 +1,15 @@
-import { Link } from "react-router-dom";
+import { ErrorState } from "../components/lift/PageStates";
 
+// No Figma frame for a bad URL: reuse the full-page Error State, centred in
+// the content area like "Rideshare Detail, Not Available" (214:1280).
 const NotFound = () => {
   return (
-    <div className="flex flex-col items-center justify-center mt-20 mx-auto max-w-md text-center px-4">
-      <h1 className="text-4xl font-bold text-theme_dark_2 mb-4">Error 404</h1>
-      <p className="text-lg text-gray-700 mb-4">
-        Oops! The page you're looking for does not exist.
-      </p>
-      <Link
-        to="/"
-        className="text-theme_dark_1 underline hover:text-theme_medium_1 max-md:inline-flex max-md:items-center max-md:min-h-11"
-      >
-        Go back to the homepage
-      </Link>
+    <div className="min-h-[60vh] md:min-h-[calc(100vh-theme(spacing.nav))] px-5 md:px-16 py-12 flex items-center justify-center">
+      <ErrorState
+        title="Page not found"
+        message="The page you're looking for doesn't exist."
+        action={{ label: "Back to rides", to: "/allrides" }}
+      />
     </div>
   );
 };
