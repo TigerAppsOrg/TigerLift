@@ -230,6 +230,7 @@ function ViewerActions({
                 note={note}
                 showRide={false}
                 isResponding={respondingTo === netid}
+                disabled={respondingTo !== null && respondingTo !== netid}
                 onRespond={(action) => onRespond(netid, action)}
               />
             ))

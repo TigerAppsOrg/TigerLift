@@ -389,6 +389,7 @@ export default function MyRides() {
               fullName={fullName}
               note={note}
               isResponding={respondingTo === key}
+              disabled={respondingTo !== null && respondingTo !== key}
               onRespond={(action) => handleRespond(ride, netid, action)}
             />
           );

@@ -6,13 +6,15 @@ import { formatRideDay, formatRideTime, getSeatsOpen } from "../../utils/rides";
 // A pending request to join the user's ride, from the Figma "Ride Request"
 // component (node 134:1140, State=Pending). Accept and Deny call
 // onRespond("accept" | "reject"). The design's class year / college and
-// "10m ago" aren't stored yet, so they're left out.
+// "10m ago" aren't stored yet, so they're left out. `disabled` blocks both
+// buttons while another request on the page is being answered.
 export default function RideRequestCard({
   ride,
   fullName,
   note,
   onRespond,
   isResponding = false,
+  disabled = false,
   showRide = true,
 }) {
   const seatsOpen = getSeatsOpen(ride);
@@ -57,7 +59,7 @@ export default function RideRequestCard({
           className="px-8 py-4"
           onClick={() => onRespond("accept")}
           loading={isResponding}
-          disabled={isFull}
+          disabled={disabled || isFull}
         >
           Accept
         </LiftButton>
@@ -66,13 +68,13 @@ export default function RideRequestCard({
           className="px-4 self-stretch"
           onClick={() => onRespond("reject")}
           loading={isResponding}
+          disabled={disabled}
         >
           Deny
         </LiftButton>
         {isFull && (
           <p className="text-sm text-lift-secondary">
-            Your ride is full. Remove a rider or add seats in My Rides to
-            accept.
+            Your ride is full. Remove a rider or add seats to accept.
           </p>
         )}
       </div>

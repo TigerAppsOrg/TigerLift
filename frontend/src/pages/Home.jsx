@@ -324,6 +324,7 @@ export default function Home({ user_info }) {
                     fullName={pendingRequest.fullName}
                     note={pendingRequest.note}
                     isResponding={respondingTo === key}
+                    disabled={respondingTo !== null && respondingTo !== key}
                     onRespond={(action) =>
                       handleRespond(pendingRequest, action)
                     }
