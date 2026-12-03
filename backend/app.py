@@ -58,7 +58,11 @@ def login():
     user_info = (
         _cas.authenticate()
     )  # This will redirect to CAS login page if not logged in
-    return redirect(f"{FRONTEND_URL}/allrides")
+    next_path = request.args.get("next", "/allrides")
+    if not next_path.startswith('/') or next_path.startswith('//'):
+        next_path = '/allrides'
+
+    return redirect(f"{FRONTEND_URL}{next_path}")
 
 
 @app.route("/api/logout", methods=["GET"])

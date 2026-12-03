@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Autocomplete from "react-google-autocomplete";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import PopUpMessage from "../components/PopUpMessage.jsx";
 import RideshareCard from "../components/lift/RideshareCard.jsx";
 import RideRequestCard from "../components/lift/RideRequestCard.jsx";
@@ -8,6 +8,7 @@ import CreateRideModal from "../components/CreateRideModal.jsx";
 import DateTimePicker from "../components/DateTimePicker.jsx";
 import Label from "../components/lift/Label.jsx";
 import LiftButton from "../components/lift/LiftButton.jsx";
+import dayjs from "dayjs";
 import {
   RideCardSkeleton,
   ErrorState,
@@ -65,14 +66,22 @@ const getCardAction = (ride, status, requestStatus) => {
 export default function Home({ user_info }) {
   const { dashboard, myRides, isLoading, error, reload, refresh } =
     useRidesData();
+  const [params, setParams] = useSearchParams();
+
+  const dateParam = params.get("date") ?? null;
+  const timeParam = params.get("time") ?? null;
+
+  const searchDate = dateParam ? dayjs(dateParam) : null;
+  const searchTime = timeParam ? dayjs(`${dateParam ?? dayjs().format("YYYY-MM-DD")}T${timeParam}`) : null;
+
   const [query, setQuery] = useState("");
   // place and arrival-time filters, behind the "Filters" button
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [originFilter, setOriginFilter] = useState(null);
-  const [destinationFilter, setDestinationFilter] = useState(null);
-  const [afterDate, setAfterDate] = useState(null);
-  const [afterTime, setAfterTime] = useState(null);
-  const [beforeDate, setBeforeDate] = useState(null);
+  const [originFilter, setOriginFilter] = useState(params.get("origin"));
+  const [destinationFilter, setDestinationFilter] = useState(params.get("destination"));
+  const [afterDate, setAfterDate] = useState(searchDate);
+  const [afterTime, setAfterTime] = useState(searchTime);
+  const [beforeDate, setBeforeDate] = useState(searchDate);
   const [beforeTime, setBeforeTime] = useState(null);
   const originInputRef = useRef(null);
   const destinationInputRef = useRef(null);
