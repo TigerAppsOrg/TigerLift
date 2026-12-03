@@ -34,5 +34,6 @@ CREATE TABLE IF NOT EXISTS Notifications (
     subject TEXT NOT NULL,
     message TEXT NOT NULL,
     notification_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    status VARCHAR(10)
-);    
+    status VARCHAR(10),
+    ride_id INTEGER REFERENCES Rides(id) ON DELETE SET NULL
+);

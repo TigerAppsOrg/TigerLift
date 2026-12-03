@@ -41,10 +41,11 @@ function focusVisible(...refs) {
 }
 
 function UnreadDot({ ringClass }) {
+  // Light blue unread indicator from the sky / status-info tokens.
   return (
     <span
       aria-hidden="true"
-      className={`absolute top-0.5 right-0.5 h-2.5 w-2.5 rounded-full bg-status-danger ring-2 ${ringClass}`}
+      className={`absolute top-0.5 right-0.5 h-2.5 w-2.5 rounded-full bg-status-info-bg outline outline-1 outline-status-info-text ring-2 ${ringClass}`}
     />
   );
 }
@@ -92,7 +93,9 @@ export default function Navbar({ user_info }) {
     newNotifications,
     pastNotifications,
     isLoading,
+    error: notifsError,
     hasUnread,
+    fetchNotifs,
     handleReadNotif,
     markAllRead,
     clearAll,
@@ -151,8 +154,8 @@ export default function Navbar({ user_info }) {
   };
 
   const onReadNotif = (notif) => {
-    navigate("/myrides");
-    setOpenPanel(null);
+    // Navigation is handled by the panel (deep-links to ?ride=); this only
+    // marks the alert read after the panel closes.
     handleReadNotif(notif);
   };
 
@@ -170,12 +173,15 @@ export default function Navbar({ user_info }) {
         id={alertsPanelId}
         isOpen={showNotifications}
         isLoading={isLoading}
+        error={notifsError}
+        onRetry={() => fetchNotifs()}
         onClose={() => setOpenPanel(null)}
         new_notifs={newNotifications}
         past_notifs={pastNotifications}
         handleReadNotif={onReadNotif}
         markAllRead={markAllRead}
         clearAll={clearAll}
+        fetchNotifs={fetchNotifs}
       />
 
       {/* Desktop (md and up) */}

@@ -48,12 +48,15 @@ def database_setup():
             subject TEXT NOT NULL,
             message TEXT NOT NULL,
             notification_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            status VARCHAR(10)
+            status VARCHAR(10),
+            ride_id INTEGER REFERENCES Rides(id) ON DELETE SET NULL
         );
 
         -- Bring existing databases up to date. Every statement here must be
         -- safe to re-run, since this block runs on each startup.
         ALTER TABLE Notifications ADD COLUMN IF NOT EXISTS status VARCHAR(10);
+        ALTER TABLE Notifications ADD COLUMN IF NOT EXISTS ride_id INTEGER
+            REFERENCES Rides(id) ON DELETE SET NULL;
         ALTER TABLE RideRequests ADD COLUMN IF NOT EXISTS note VARCHAR(300);
         ALTER TABLE RideRequests DROP CONSTRAINT IF EXISTS riderequests_status_check;
         ALTER TABLE RideRequests ADD CONSTRAINT riderequests_status_check
@@ -946,7 +949,7 @@ def get_user_notifs(netid):
     Given user's netid, finds that user's notifs
     """
     sql_command = """
-            SELECT id, message, notification_time, subject, status
+            SELECT id, message, notification_time, subject, status, ride_id
             FROM Notifications 
             WHERE netid = %s
             ORDER BY notification_time DESC
@@ -970,15 +973,16 @@ def get_user_notifs(netid):
         return None
 
 
-def add_notification(netid, subject, message):
+def add_notification(netid, subject, message, ride_id=None):
     """
-    Adds the relevant message to notification table
+    Adds the relevant message to notification table.
+    ride_id links the alert to a rideshare for deep-linking / Accept-Deny.
     """
     sql_command = """
-            INSERT INTO Notifications (netid, message, notification_time, subject)
-            VALUES (%s, %s, CURRENT_TIMESTAMP, %s)
+            INSERT INTO Notifications (netid, message, notification_time, subject, ride_id)
+            VALUES (%s, %s, CURRENT_TIMESTAMP, %s, %s)
         """
-    values = (netid, message, subject)
+    values = (netid, message, subject, ride_id)
 
     conn = connect()
     if conn:
@@ -991,6 +995,35 @@ def add_notification(netid, subject, message):
         except Exception as e:
             print(f"Error adding to notifications: {e}")
             return None  # meaning error
+        finally:
+            conn.close()
+    else:
+        print("Failed to establish a database connection.")
+        return None
+
+
+def delete_join_request_notification(netid, ride_id, requester_name):
+    """
+    Removes the poster's 'requested to join' alert for a rider after Accept/Deny.
+    """
+    sql_command = """
+            DELETE FROM Notifications
+            WHERE netid = %s
+              AND ride_id = %s
+              AND subject LIKE %s
+        """
+    values = (netid, ride_id, f"%{requester_name} requested to join%")
+
+    conn = connect()
+    if conn:
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute(sql_command, values)
+                conn.commit()
+                return True
+        except Exception as e:
+            print(f"Error deleting join-request notification: {e}")
+            return None
         finally:
             conn.close()
     else:

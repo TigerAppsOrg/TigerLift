@@ -441,7 +441,7 @@ def deleteride():
         for rider in current_riders:
             netid = rider[0]
             mail = rider[2]
-            send_email_notification(netid, mail, subject, message)
+            send_email_notification(netid, mail, subject, message, ride_id=rideid)
 
         return jsonify({"success": True, "message": "Rideshare successfully deleted."})
 
@@ -490,7 +490,9 @@ def cancelriderequest():
                 + format_arrival_time(arrival_time)
                 + ".\n"
             )
-            send_email_notification(admin_netid, admin_email, subject, message)
+            send_email_notification(
+                admin_netid, admin_email, subject, message, ride_id=rideid
+            )
 
         return jsonify({"success": True, "message": "Rideshare request canceled."})
     except:
@@ -607,7 +609,9 @@ def accept_rider_and_notify(rideid, requester_id, full_name, mail, ride_text):
         message = (
             "Your request to join the Rideshare " + ride_text + " was recently accepted!\n"
         )
-        send_email_notification(requester_id, mail, subject, message)
+        send_email_notification(
+            requester_id, mail, subject, message, ride_id=rideid
+        )
     return accepted
 
 
@@ -622,7 +626,9 @@ def reject_rider_and_notify(rideid, requester_id, ride_text):
         return False
     subject = "🚗 Your request to join a Rideshare was declined"
     message = "Your request to join the Rideshare " + ride_text + " was declined.\n"
-    send_email_notification(requester_id, mail, subject, message)
+    send_email_notification(
+        requester_id, mail, subject, message, ride_id=rideid
+    )
     return True
 
 
@@ -641,7 +647,9 @@ def remove_rider_and_notify(rideid, requester_id, ride_text):
         + ride_text
         + ". You can request to join again from the dashboard.\n"
     )
-    send_email_notification(requester_id, mail, subject, message)
+    send_email_notification(
+        requester_id, mail, subject, message, ride_id=rideid
+    )
     return True
 
 
@@ -715,7 +723,11 @@ def requestride():
             if note:
                 message += "Their note: " + note + "\n"
             send_email_notification(
-                str(admin_info[0]), str(admin_info[1]), subject, message
+                str(admin_info[0]),
+                str(admin_info[1]),
+                subject,
+                message,
+                ride_id=rideid,
             )
         except:
             return (
@@ -820,13 +832,27 @@ def batchupdateriderequest():
             requester_id = rider.get("requester_id")
             full_name = rider.get("full_name")
             mail = rider.get("mail")
-            accept_rider_and_notify(rideid, requester_id, full_name, mail, ride_text)
+            if accept_rider_and_notify(
+                rideid, requester_id, full_name, mail, ride_text
+            ):
+                database.delete_join_request_notification(
+                    user_info["netid"], rideid, full_name
+                )
 
             if changedTime:
-                send_email_notification(requester_id, mail, time_subject, time_message)
+                send_email_notification(
+                    requester_id, mail, time_subject, time_message, ride_id=rideid
+                )
 
         for rider in data.get("rejecting_riders"):
-            reject_rider_and_notify(rideid, rider.get("requester_id"), ride_text)
+            requester_id = rider.get("requester_id")
+            full_name = rider.get("full_name")
+            if reject_rider_and_notify(rideid, requester_id, ride_text):
+                database.delete_join_request_notification(
+                    user_info["netid"],
+                    rideid,
+                    full_name or "",
+                )
 
         # The client sends everyone left in "Requests to Join", including riders
         # the poster just removed; only previously accepted riders are affected.
@@ -906,6 +932,9 @@ def respondtorequest():
             if requester and accept_rider_and_notify(
                 rideid, requester_id, requester[1], requester[2], ride_text
             ):
+                database.delete_join_request_notification(
+                    user_info["netid"], rideid, requester[1]
+                )
                 return jsonify({"success": True, "message": "Rider accepted!"})
             return (
                 jsonify(
@@ -917,7 +946,18 @@ def respondtorequest():
                 400,
             )
 
-        if reject_rider_and_notify(rideid, requester_id, ride_text):
+        pending = next(
+            (
+                r
+                for r in database.get_pending_requests(rideid)
+                if r[0] == requester_id
+            ),
+            None,
+        )
+        if pending and reject_rider_and_notify(rideid, requester_id, ride_text):
+            database.delete_join_request_notification(
+                user_info["netid"], rideid, pending[1]
+            )
             return jsonify({"success": True, "message": "Request rejected."})
         return (
             jsonify({"success": False, "message": "That request is no longer pending."}),
@@ -1048,15 +1088,16 @@ def to_location(location):
 
 
 
-def send_email_notification(netid, mail, subject, message):
+def send_email_notification(netid, mail, subject, message, ride_id=None):
     """
-    Sends email notifications
+    Sends email notifications and stores an in-app alert.
 
     Parameters:
-        netid: netid of sender
-        mail: email address of sender
+        netid: netid of recipient
+        mail: email address of recipient
         subject: subject of the email
         message: content of the email
+        ride_id: optional rideshare id for deep-linking the alert
 
     Returns:
         JSON: success
@@ -1066,7 +1107,7 @@ def send_email_notification(netid, mail, subject, message):
     # Add this message to notifications table. This happens even when emails
     # are off, so in-app notifications work locally too.
     try:
-        database.add_notification(netid, subject, message)
+        database.add_notification(netid, subject, message, ride_id=ride_id)
     except Exception as e:
         print(f"Error adding to notifications table: {e}")
 
