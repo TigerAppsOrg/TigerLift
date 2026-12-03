@@ -44,12 +44,6 @@ function App() {
             cellRangeBorderColor:
               tailwindConfig.theme.extend.colors.theme_medium_1,
           },
-          Input: {
-            hoverBorderColor: tailwindConfig.theme.extend.colors.theme_medium_1,
-            activeBorderColor:
-              tailwindConfig.theme.extend.colors.theme_medium_1,
-            activeShadow: "none",
-          },
         },
       }}
     >
