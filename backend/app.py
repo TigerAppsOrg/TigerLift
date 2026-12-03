@@ -58,6 +58,10 @@ def login():
     user_info = (
         _cas.authenticate()
     )  # This will redirect to CAS login page if not logged in
+    # create the user's profile row, or refresh their name and email
+    database.upsert_user(
+        user_info["netid"], user_info["displayname"], user_info["mail"]
+    )
     return redirect(f"{FRONTEND_URL}/allrides")
 
 
@@ -74,6 +78,107 @@ def logout():
     """
     _cas.logout()
     return redirect("/")
+
+
+def profile_response(user_info):
+    """
+    The signed-in user's profile plus their completed-ride count. Creates the
+    profile row if they're still on a session from before profiles existed.
+    """
+    netid = user_info["netid"]
+    profile = database.get_user(netid)
+    if profile is None:
+        database.upsert_user(netid, user_info["displayname"], user_info["mail"])
+        profile = database.get_user(netid)
+    if profile is None:
+        return None
+    profile["rides_completed"] = database.count_rides_completed(netid)
+    return profile
+
+
+def parse_class_year(value):
+    """
+    Parses a class year like "2028". Returns (year, error); an empty value
+    clears the year.
+    """
+    if value in (None, ""):
+        return None, None
+    text = str(value).strip()
+    if not text.isdigit() or len(text) != 4:
+        return None, "Enter your class year as four digits, like 2028."
+    year = int(text)
+    this_year = datetime.now(timezone.utc).year
+    if not this_year - 10 <= year <= this_year + 8:
+        return None, f"Enter a class year between {this_year - 10} and {this_year + 8}."
+    return year, None
+
+
+@app.route("/api/profile", methods=["GET"])
+def get_profile():
+    """
+    Returns the signed-in user's profile.
+
+    Returns:
+        JSON: netid, display_name, email, phone_number, class_year and
+              rides_completed
+        500: if the profile can't be loaded
+    """
+    user_info = _cas.authenticate()
+    profile = profile_response(user_info)
+    if profile is None:
+        return jsonify({"success": False, "message": "Couldn't load your profile."}), 500
+    return jsonify(profile)
+
+
+@app.route("/api/profile", methods=["POST"])
+def update_profile():
+    """
+    Updates the signed-in user's phone number and class year. Name and email
+    come from CAS and can't be changed here.
+
+    Parameters:
+        phone_number: a US phone number, or "" to clear it
+        class_year: a four-digit year like 2028, or "" to clear it
+
+    Returns:
+        JSON: a success message and the updated profile
+        400: if the phone number or class year is invalid
+    """
+    user_info = _cas.authenticate()
+    data = request.get_json() or {}
+
+    raw_phone = (data.get("phone_number") or "").strip()
+    phone_number = None
+    if raw_phone:
+        phone_number = normalize_phone_number(raw_phone)
+        if not phone_number:
+            return (
+                jsonify(
+                    {"success": False, "message": "Please enter a valid 10-digit phone number."}
+                ),
+                400,
+            )
+
+    class_year, year_error = parse_class_year(data.get("class_year"))
+    if year_error:
+        return jsonify({"success": False, "message": year_error}), 400
+
+    # make sure the row exists (e.g. a session from before profiles existed)
+    if profile_response(user_info) is None or not database.update_user_profile(
+        user_info["netid"], phone_number, class_year
+    ):
+        return (
+            jsonify({"success": False, "message": "Couldn't save your profile."}),
+            400,
+        )
+
+    return jsonify(
+        {
+            "success": True,
+            "message": "Profile saved!",
+            "profile": profile_response(user_info),
+        }
+    )
 
 
 @app.route("/api/dashboard", methods=["GET"])

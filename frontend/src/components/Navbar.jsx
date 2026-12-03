@@ -9,7 +9,7 @@ import {
   HomeIcon,
   PlusIcon,
 } from "./NavIcons";
-import useNotifications from "../utils/useNotifications";
+import useNotifications, { OPEN_ALERTS_EVENT } from "../utils/useNotifications";
 import logo from "../assets/tlift-logo.png";
 
 // Nav bar from Figma (TigerLift-Facelift): desktop component 56:833,
@@ -50,42 +50,15 @@ function UnreadDot({ ringClass }) {
   );
 }
 
-function ProfileMenuPanel({ id, displayname, className }) {
-  return (
-    <div
-      id={id}
-      className={`z-30 w-52 p-4 bg-surface border border-line rounded-control shadow-elevation-2 flex flex-col gap-3 ${className}`}
-    >
-      {displayname && (
-        <p className="text-desktop-small text-content-secondary">
-          {displayname}
-        </p>
-      )}
-      <a
-        href="/api/logout"
-        className={`${buttonClasses({ variant: "secondary" })} w-full`}
-      >
-        Log out
-      </a>
-    </div>
-  );
-}
-
-export default function Navbar({ user_info }) {
+export default function Navbar() {
   const location = useLocation();
   const navigate = useNavigate();
   const menuId = useId();
-  const desktopMenuId = `${menuId}-desktop`;
-  const mobileMenuId = `${menuId}-mobile`;
   const alertsPanelId = `${menuId}-alerts`;
 
-  // Only one of the notifications panel or the profile menu is open at a time.
-  const [openPanel, setOpenPanel] = useState(null); // "alerts" | "profile" | null
+  const [openPanel, setOpenPanel] = useState(null); // "alerts" | null
   const showNotifications = openPanel === "alerts";
-  const showProfileMenu = openPanel === "profile";
 
-  const desktopProfileButton = useRef(null);
-  const mobileProfileButton = useRef(null);
   const desktopAlertsButton = useRef(null);
   const mobileAlertsButton = useRef(null);
 
@@ -121,29 +94,12 @@ export default function Navbar({ user_info }) {
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [showNotifications]);
 
-  // Profile menu: close on outside click and on Escape (returning focus).
+  // The Profile page's "Notifications" row opens the Alerts panel.
   useEffect(() => {
-    if (!showProfileMenu) return;
-
-    const handlePointerDown = (e) => {
-      if (!e.target.closest("[data-profile-menu]")) {
-        setOpenPanel(null);
-      }
-    };
-    const handleKeyDown = (e) => {
-      if (e.key === "Escape") {
-        setOpenPanel(null);
-        focusVisible(desktopProfileButton, mobileProfileButton);
-      }
-    };
-
-    document.addEventListener("mousedown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [showProfileMenu]);
+    const openAlerts = () => setOpenPanel("alerts");
+    window.addEventListener(OPEN_ALERTS_EVENT, openAlerts);
+    return () => window.removeEventListener(OPEN_ALERTS_EVENT, openAlerts);
+  }, []);
 
   const togglePanel = (panel) =>
     setOpenPanel((current) => (current === panel ? null : panel));
@@ -232,28 +188,17 @@ export default function Navbar({ user_info }) {
             {hasUnread && <UnreadDot ringClass="ring-surface" />}
           </button>
 
-          <div className="relative" data-profile-menu>
-            <button
-              ref={desktopProfileButton}
-              type="button"
-              onClick={() => togglePanel("profile")}
-              aria-label="Account menu"
-              aria-expanded={showProfileMenu}
-              aria-controls={desktopMenuId}
-              className={`block rounded-control transition-colors hover:text-icon-primary ${FOCUS_RING} ${
-                showProfileMenu ? "text-icon-primary" : "text-icon-muted"
-              }`}
-            >
-              <PersonIcon size={32} />
-            </button>
-            {showProfileMenu && (
-              <ProfileMenuPanel
-                id={desktopMenuId}
-                displayname={user_info?.displayname}
-                className="absolute right-0 top-full mt-2"
-              />
-            )}
-          </div>
+          <NavLink
+            to="/profile"
+            aria-label="Profile"
+            className={({ isActive }) =>
+              `block rounded-control transition-colors hover:text-icon-primary ${FOCUS_RING} ${
+                isActive ? "text-icon-primary" : "text-icon-muted"
+              }`
+            }
+          >
+            <PersonIcon size={32} />
+          </NavLink>
         </div>
       </header>
 
@@ -323,31 +268,29 @@ export default function Navbar({ user_info }) {
           <span>Alerts</span>
         </button>
 
-        <div className="flex-1 flex" data-profile-menu>
-          <button
-            ref={mobileProfileButton}
-            type="button"
-            onClick={() => togglePanel("profile")}
-            aria-expanded={showProfileMenu}
-            aria-controls={mobileMenuId}
-            className={`flex-1 flex flex-col items-center justify-center text-mobile-label rounded-control ${FOCUS_RING} ${
-              showProfileMenu ? "text-content-primary" : "text-content-secondary"
-            }`}
-          >
-            <PersonIcon
-              size={24}
-              className={showProfileMenu ? "text-icon-primary" : "text-icon-muted"}
-            />
-            Profile
-          </button>
-          {showProfileMenu && (
-            <ProfileMenuPanel
-              id={mobileMenuId}
-              displayname={user_info?.displayname}
-              className="fixed right-gutter-mobile bottom-[calc(theme(spacing.tabbar)+theme(spacing.10))]"
-            />
+        <NavLink
+          to="/profile"
+          className={({ isActive }) => {
+            const active = isActive && !openPanel;
+            return `flex-1 flex flex-col items-center justify-center text-mobile-label rounded-control ${FOCUS_RING} ${
+              active
+                ? "text-content-primary hover:text-content-primary"
+                : "text-content-secondary hover:text-content-secondary"
+            }`;
+          }}
+        >
+          {({ isActive }) => (
+            <>
+              <PersonIcon
+                size={24}
+                className={
+                  isActive && !openPanel ? "text-icon-primary" : "text-icon-muted"
+                }
+              />
+              Profile
+            </>
           )}
-        </div>
+        </NavLink>
       </nav>
     </>
   );

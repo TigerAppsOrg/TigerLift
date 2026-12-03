@@ -4,6 +4,7 @@ import { ConfigProvider } from "antd";
 import Home from "./pages/Home";
 import RideDetails from "./pages/RideDetails";
 import MyRides from "./pages/MyRides";
+import Profile, { PersonalInformation } from "./pages/Profile";
 import ScheduleRide from "./pages/ScheduleRide";
 import NotFound from "./pages/NotFound";
 import Navbar from "./components/Navbar";
@@ -69,6 +70,11 @@ function App() {
                 <Route
                   path="/schedule"
                   element={<ScheduleRide user={user} />}
+                />
+                <Route path="/profile" element={<Profile />} />
+                <Route
+                  path="/profile/personal"
+                  element={<PersonalInformation />}
                 />
                 <Route path="/*" element={<NotFound />} />
               </Routes>

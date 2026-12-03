@@ -1119,5 +1119,125 @@ def clear_all_users_notifications(netid):
         return None
 
 
+def upsert_user(netid, display_name, email):
+    """
+    Creates the user's row on login, or refreshes their name and email from
+    CAS. Never touches a saved phone number or class year.
+    """
+    sql_command = """
+        INSERT INTO Users (netid, display_name, email)
+        VALUES (%s, %s, %s)
+        ON CONFLICT (netid) DO UPDATE
+        SET display_name = EXCLUDED.display_name,
+            email = EXCLUDED.email,
+            updated_at = CURRENT_TIMESTAMP;
+    """
+
+    conn = connect()
+    if conn:
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute(sql_command, (netid, display_name, email))
+                conn.commit()
+                return True
+        except Exception as e:
+            print(f"Error saving user: {e}")
+        finally:
+            conn.close()
+    else:
+        print("Connection not established.")
+    return False
+
+
+def get_user(netid):
+    """
+    Returns the user's row as a dict (netid, display_name, email,
+    phone_number, class_year), or None if there isn't one.
+    """
+    sql_command = """
+        SELECT netid, display_name, email, phone_number, class_year
+        FROM Users WHERE netid = %s;
+    """
+
+    conn = connect()
+    if conn:
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute(sql_command, (netid,))
+                row = cursor.fetchone()
+                if row:
+                    keys = ("netid", "display_name", "email", "phone_number", "class_year")
+                    return dict(zip(keys, row))
+        except Exception as e:
+            print(f"Error fetching user: {e}")
+        finally:
+            conn.close()
+    else:
+        print("Connection not established.")
+    return None
+
+
+def update_user_profile(netid, phone_number, class_year):
+    """
+    Saves the fields a student can edit on their profile. None clears a
+    field. Returns True if the user's row was updated.
+    """
+    sql_command = """
+        UPDATE Users
+        SET phone_number = %s, class_year = %s, updated_at = CURRENT_TIMESTAMP
+        WHERE netid = %s;
+    """
+
+    conn = connect()
+    if conn:
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute(sql_command, (phone_number, class_year, netid))
+                updated = cursor.rowcount > 0
+                conn.commit()
+                return updated
+        except Exception as e:
+            print(f"Error updating profile: {e}")
+        finally:
+            conn.close()
+    else:
+        print("Connection not established.")
+    return False
+
+
+def count_rides_completed(netid):
+    """
+    Counts rides that have already happened that the user took part in: rides
+    they were accepted on, and rides they posted that someone joined.
+    """
+    sql_command = """
+        SELECT COUNT(*) FROM Rides
+        WHERE arrival_time < (NOW() AT TIME ZONE 'UTC')
+        AND (
+            (admin_netid = %s AND COALESCE(array_length(current_riders, 1), 0) > 0)
+            OR EXISTS (
+                SELECT 1 FROM RideRequests
+                WHERE RideRequests.ride_id = Rides.id
+                AND RideRequests.netid = %s
+                AND RideRequests.status = 'accepted'
+            )
+        );
+    """
+
+    conn = connect()
+    if conn:
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute(sql_command, (netid, netid))
+                return cursor.fetchone()[0]
+        except Exception as e:
+            print(f"Error counting completed rides: {e}")
+        finally:
+            conn.close()
+    else:
+        print("Connection not established.")
+    return 0
+
+
 if __name__ == "__main__":
     database_setup()
