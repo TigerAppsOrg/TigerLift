@@ -29,7 +29,7 @@ function App() {
   }, []);
 
   if (loading) {
-    return <LoadingIcon carColor="bg-theme_medium_2" />;
+    return <LoadingIcon carColor="bg-fill-primary" />;
   }
 
   return (
