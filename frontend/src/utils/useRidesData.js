@@ -1,12 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import useAutoRefresh from "./useAutoRefresh";
 
-// Fired after the user creates a ride (from the navbar) so open pages refresh.
-export const RIDES_CHANGED_EVENT = "tigerlift:rides-changed";
-
-export const notifyRidesChanged = () =>
-  window.dispatchEvent(new Event(RIDES_CHANGED_EVENT));
-
 const fetchJson = async (url) => {
   const response = await fetch(url);
   if (!response.ok) {
@@ -51,9 +45,6 @@ export default function useRidesData() {
 
   useEffect(() => {
     load();
-    const refresh = () => load({ silent: true });
-    window.addEventListener(RIDES_CHANGED_EVENT, refresh);
-    return () => window.removeEventListener(RIDES_CHANGED_EVENT, refresh);
   }, [load]);
 
   useAutoRefresh(() => load({ silent: true }));

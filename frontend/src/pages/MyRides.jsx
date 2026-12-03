@@ -11,7 +11,6 @@ import EmptyState from "../components/lift/EmptyState";
 import ErrorBanner from "../components/lift/ErrorBanner";
 import carIcon from "../assets/figma/car.svg";
 import useAutoRefresh from "../utils/useAutoRefresh";
-import { RIDES_CHANGED_EVENT } from "../utils/useRidesData";
 import useIsMobile from "../utils/useIsMobile";
 import { getRideCardStatus } from "../utils/rides";
 import { handleShowPopupMessage } from "../utils/utils";
@@ -107,13 +106,6 @@ export default function MyRides() {
 
   // pick up changes made by other users, e.g. the poster removing this rider
   useAutoRefresh(fetchMyRidesData);
-
-  // refresh after the user creates a ride from the navbar
-  useEffect(() => {
-    window.addEventListener(RIDES_CHANGED_EVENT, fetchMyRidesData);
-    return () =>
-      window.removeEventListener(RIDES_CHANGED_EVENT, fetchMyRidesData);
-  }, []);
 
   const loadData = async () => {
     setLoading(true);

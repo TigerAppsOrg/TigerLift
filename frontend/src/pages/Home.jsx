@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Autocomplete from "react-google-autocomplete";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import PopUpMessage from "../components/PopUpMessage.jsx";
 import RideshareCard from "../components/lift/RideshareCard.jsx";
 import RideRequestCard from "../components/lift/RideRequestCard.jsx";
-import CreateRideModal from "../components/CreateRideModal.jsx";
 import DateTimePicker from "../components/DateTimePicker.jsx";
 import Label from "../components/lift/Label.jsx";
 import LiftButton from "../components/lift/LiftButton.jsx";
@@ -13,7 +12,7 @@ import EmptyState from "../components/lift/EmptyState.jsx";
 import ErrorBanner from "../components/lift/ErrorBanner.jsx";
 import searchIcon from "../assets/figma/search.svg";
 import emptySearchIcon from "../assets/figma/icon-search.svg";
-import useRidesData, { notifyRidesChanged } from "../utils/useRidesData";
+import useRidesData from "../utils/useRidesData";
 import useIsMobile from "../utils/useIsMobile";
 import { respondToRequest } from "../utils/rideApi";
 import { getShortPlaceName, handleShowPopupMessage } from "../utils/utils";
@@ -78,7 +77,6 @@ export default function Home({ user_info }) {
   const destinationInputRef = useRef(null);
   const google_api_key = import.meta.env.VITE_GOOGLE_API_KEY;
   const isMobile = useIsMobile();
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [respondingTo, setRespondingTo] = useState(null); // "rideid:netid" in progress
   const [popupMessageInfo, setPopupMessageInfo] = useState({
     status: "",
@@ -161,31 +159,6 @@ export default function Home({ user_info }) {
     setRespondingTo(null);
   };
 
-  // The nav bar's "Create a rideshare" button (desktop) and + button (mobile)
-  // navigate here with state { openCreate: true }. Open the form, then clear
-  // that state so a refresh or back navigation does not reopen it.
-  const location = useLocation();
-  const navigate = useNavigate();
-  useEffect(() => {
-    if (location.state?.openCreate) {
-      setIsCreateOpen(true);
-      navigate(location.pathname, { replace: true, state: null });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.key]);
-
-  // after the create form submits: refresh open pages, show the result
-  const handleRideCreated = (responseData) => {
-    handleShowPopupMessage(
-      setPopupMessageInfo,
-      responseData.success,
-      responseData.message
-    );
-    if (responseData.success) {
-      notifyRidesChanged();
-    }
-  };
-
   return (
     <div className="text-lift-ink md:pb-24">
       {popupMessageInfo.message && (
@@ -194,12 +167,6 @@ export default function Home({ user_info }) {
           message={popupMessageInfo.message}
         />
       )}
-
-      <CreateRideModal
-        isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
-        onCreated={handleRideCreated}
-      />
 
       {nextTrip && (
         <Link
