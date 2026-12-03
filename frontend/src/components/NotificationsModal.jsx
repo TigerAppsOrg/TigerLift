@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Button from "./Button";
+import EmptyState from "./lift/EmptyState";
 import ErrorBanner from "./lift/ErrorBanner";
 import RideRequestCard from "./lift/RideRequestCard";
-import { BellIcon } from "./NavIcons";
+import { SkeletonBlock } from "./lift/RideCardSkeleton";
+import bellIcon from "../assets/figma/bell.svg";
 import { respondToRequest } from "../utils/rideApi";
 import {
   notifyRidesChanged,
@@ -40,11 +42,16 @@ const displaySubject = (subject) => subject.replace(/^🚗\s*/, "");
 
 function AlertsSkeleton() {
   return (
-    <div className="flex flex-col gap-4" aria-hidden="true">
-      {[0, 1, 2].map((i) => (
-        <div key={i} className="animate-pulse flex flex-col gap-2">
-          <div className="h-4 w-24 bg-surface-subtle rounded" />
-          <div className="h-16 w-full bg-surface-subtle rounded-lg" />
+    <div aria-busy="true" className="flex flex-col gap-1">
+      <span className="sr-only">Loading notifications</span>
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <div key={i} aria-hidden="true" className="flex items-center gap-3 py-3">
+          <SkeletonBlock className="size-10 shrink-0 rounded-full" />
+          <div className="flex flex-col gap-2 flex-1 min-w-0">
+            <SkeletonBlock className="w-[220px] max-w-full h-3.5" />
+            <SkeletonBlock className="w-[140px] max-w-full h-2.5" />
+          </div>
+          <SkeletonBlock className="w-10 h-2.5 shrink-0" />
         </div>
       ))}
     </div>
@@ -57,21 +64,16 @@ function AlertsEmpty({ tab }) {
       ? "No join requests right now."
       : tab === "rides"
         ? "No ride updates right now."
-        : "No new alerts right now.";
+        : "Ride requests and updates about your rides will show up here.";
   return (
-    <div className="flex flex-col items-center justify-center gap-4 text-center px-4 py-12">
-      <div className="size-12 rounded-full bg-surface-subtle flex items-center justify-center">
-        <BellIcon size={24} className="text-icon-muted" />
-      </div>
-      <div className="flex flex-col gap-1">
-        <p className="text-mobile-button md:text-desktop-subhead text-content-primary">
-          You&apos;re all caught up
-        </p>
-        <p className="text-mobile-small md:text-desktop-small text-content-secondary">
-          {body}
-        </p>
-      </div>
-    </div>
+    <EmptyState
+      container="none"
+      size="mobile"
+      icon={bellIcon}
+      title={tab === "all" ? "No alerts yet" : "You're all caught up"}
+      body={body}
+      className="max-md:flex-1"
+    />
   );
 }
 
@@ -370,6 +372,11 @@ export default function NotificationsModal({
                               isResponding={
                                 respondingTo ===
                                 `${pending.ride.id}:${pending.netid}`
+                              }
+                              disabled={
+                                respondingTo !== null &&
+                                respondingTo !==
+                                  `${pending.ride.id}:${pending.netid}`
                               }
                               onRespond={(action) =>
                                 handleRespond(notif, pending, action)

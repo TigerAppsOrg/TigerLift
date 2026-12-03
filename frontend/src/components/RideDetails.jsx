@@ -1,4 +1,3 @@
-import Button from "./Button";
 import CopyEmailButton from "./CopyEmailButton";
 import {
   formatPhoneNumber,
@@ -6,9 +5,9 @@ import {
   tapTargetInline,
 } from "../utils/utils";
 
-// The extras under a ride's shared card on Your Rides: riders, incoming
-// requests (with Accept / Deny styled like the Figma Request Card 132:1596),
-// contact details, the calendar link and the note.
+// The extras under a ride's shared card on Your Rides: riders, contact
+// details, the calendar link and the note. Requests to join are answered in
+// the page's Requests section.
 
 const LINK = `underline text-content-primary hover:text-content-secondary ${tapTargetInline}`;
 const COPY = `inline-flex items-center text-content-secondary hover:text-content-primary ${tapTargetInline}`;
@@ -21,20 +20,6 @@ function Section({ title, children }) {
       </p>
       {children}
     </div>
-  );
-}
-
-// Figma's "Requests" heading: a lime dot (fill-accent) and a subhead, so
-// new requests stand out right where they are answered
-function RequestsHeading({ count }) {
-  return (
-    <p className="flex items-center gap-2.5 text-mobile-subhead md:text-desktop-subhead text-content-primary">
-      <span
-        aria-hidden="true"
-        className="inline-block size-6 shrink-0 rounded-full bg-fill-accent"
-      />
-      Requests to join ({count})
-    </p>
   );
 }
 
@@ -65,10 +50,8 @@ function CalendarLink({ ride }) {
 const riderNames = (ride) =>
   ride.current_riders.map((rider) => rider[1]).join(", ");
 
-function PostedDetails({ ride, respondingTo, onRespond }) {
+function PostedDetails({ ride }) {
   const riders = ride.current_riders;
-  const requests = ride.requested_riders || [];
-  const isFull = riders.length >= ride.max_capacity;
 
   return (
     <>
@@ -104,57 +87,6 @@ function PostedDetails({ ride, respondingTo, onRespond }) {
           </p>
         )}
       </Section>
-
-      {requests.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <RequestsHeading count={requests.length} />
-          <ul className="flex flex-col gap-3">
-            {requests.map(([netid, fullName, , note]) => {
-              const key = `${ride.id}:${netid}`;
-              const busy = respondingTo === key;
-              return (
-                <li
-                  key={netid}
-                  className="bg-surface rounded-lg px-4 py-3 flex flex-col gap-2"
-                >
-                  <p className="text-mobile-subhead md:text-desktop-subhead text-content-primary">
-                    {fullName} wants to join
-                  </p>
-                  {note && (
-                    <p className="text-mobile-body md:text-desktop-body text-content-primary break-words">
-                      “{note}”
-                    </p>
-                  )}
-                  <div className="flex gap-3 max-md:flex-col">
-                    <Button
-                      variant="success"
-                      onClick={() => onRespond(ride, netid, "accept")}
-                      disabled={isFull || respondingTo !== null}
-                      loading={busy}
-                      className="max-md:w-full max-md:h-11"
-                    >
-                      Accept
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      onClick={() => onRespond(ride, netid, "reject")}
-                      disabled={respondingTo !== null}
-                      className="max-md:w-full max-md:h-11"
-                    >
-                      Deny
-                    </Button>
-                  </div>
-                  {isFull && (
-                    <p className="text-mobile-small md:text-desktop-small text-content-secondary">
-                      Ride is full. Edit to add seats.
-                    </p>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
 
       {ride.phone_number && (
         <p className="text-mobile-small md:text-desktop-small text-content-secondary">
@@ -225,15 +157,11 @@ function PastDetails({ ride }) {
  * Props:
  *   ride          a /api/myrides ride tagged with kind "posted" | "requested"
  *   isPast        whether it is a past ride
- *   respondingTo  "rideid:netid" of the request being answered, or null
- *   onRespond     (ride, netid, "accept" | "reject") for incoming requests
  *   className     extra classes for the panel
  */
 export default function RideDetails({
   ride,
   isPast,
-  respondingTo,
-  onRespond,
   className = "",
 }) {
   return (
@@ -243,11 +171,7 @@ export default function RideDetails({
       {isPast ? (
         <PastDetails ride={ride} />
       ) : ride.kind === "posted" ? (
-        <PostedDetails
-          ride={ride}
-          respondingTo={respondingTo}
-          onRespond={onRespond}
-        />
+        <PostedDetails ride={ride} />
       ) : (
         <RequestedDetails ride={ride} />
       )}

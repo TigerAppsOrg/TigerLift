@@ -29,7 +29,7 @@ function App() {
   }, []);
 
   if (loading) {
-    return <LoadingIcon carColor="bg-theme_medium_2" />;
+    return <LoadingIcon carColor="bg-fill-primary" />;
   }
 
   return (
@@ -43,12 +43,6 @@ function App() {
             activeShadow: "none",
             cellRangeBorderColor:
               tailwindConfig.theme.extend.colors.theme_medium_1,
-          },
-          Input: {
-            hoverBorderColor: tailwindConfig.theme.extend.colors.theme_medium_1,
-            activeBorderColor:
-              tailwindConfig.theme.extend.colors.theme_medium_1,
-            activeShadow: "none",
           },
         },
       }}

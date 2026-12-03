@@ -1,18 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Autocomplete from "react-google-autocomplete";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import PopUpMessage from "../components/PopUpMessage.jsx";
 import RideshareCard from "../components/lift/RideshareCard.jsx";
 import RideRequestCard from "../components/lift/RideRequestCard.jsx";
-import CreateRideModal from "../components/CreateRideModal.jsx";
 import DateTimePicker from "../components/DateTimePicker.jsx";
 import Label from "../components/lift/Label.jsx";
 import LiftButton from "../components/lift/LiftButton.jsx";
-import {
-  RideCardSkeleton,
-  ErrorState,
-} from "../components/lift/PageStates.jsx";
+import RideCardSkeleton from "../components/lift/RideCardSkeleton.jsx";
+import EmptyState from "../components/lift/EmptyState.jsx";
+import ErrorBanner from "../components/lift/ErrorBanner.jsx";
 import searchIcon from "../assets/figma/search.svg";
+import emptySearchIcon from "../assets/figma/icon-search.svg";
 import useRidesData, { notifyRidesChanged } from "../utils/useRidesData";
 import useIsMobile from "../utils/useIsMobile";
 import { respondToRequest } from "../utils/rideApi";
@@ -78,7 +77,6 @@ export default function Home({ user_info }) {
   const destinationInputRef = useRef(null);
   const google_api_key = import.meta.env.VITE_GOOGLE_API_KEY;
   const isMobile = useIsMobile();
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [respondingTo, setRespondingTo] = useState(null); // "rideid:netid" in progress
   const [popupMessageInfo, setPopupMessageInfo] = useState({
     status: "",
@@ -157,33 +155,9 @@ export default function Home({ user_info }) {
       action
     );
     handleShowPopupMessage(setPopupMessageInfo, result.success, result.message);
+    if (result.success) notifyRidesChanged();
     await refresh();
     setRespondingTo(null);
-  };
-
-  // The nav bar's "Create a rideshare" button (desktop) and + button (mobile)
-  // navigate here with state { openCreate: true }. Open the form, then clear
-  // that state so a refresh or back navigation does not reopen it.
-  const location = useLocation();
-  const navigate = useNavigate();
-  useEffect(() => {
-    if (location.state?.openCreate) {
-      setIsCreateOpen(true);
-      navigate(location.pathname, { replace: true, state: null });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.key]);
-
-  // after the create form submits: refresh open pages, show the result
-  const handleRideCreated = (responseData) => {
-    handleShowPopupMessage(
-      setPopupMessageInfo,
-      responseData.success,
-      responseData.message
-    );
-    if (responseData.success) {
-      notifyRidesChanged();
-    }
   };
 
   return (
@@ -194,12 +168,6 @@ export default function Home({ user_info }) {
           message={popupMessageInfo.message}
         />
       )}
-
-      <CreateRideModal
-        isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
-        onCreated={handleRideCreated}
-      />
 
       {nextTrip && (
         <Link
@@ -357,6 +325,7 @@ export default function Home({ user_info }) {
                     fullName={pendingRequest.fullName}
                     note={pendingRequest.note}
                     isResponding={respondingTo === key}
+                    disabled={respondingTo !== null && respondingTo !== key}
                     onRespond={(action) =>
                       handleRespond(pendingRequest, action)
                     }
@@ -386,44 +355,48 @@ export default function Home({ user_info }) {
             )}
           </div>
 
+          {/* States from Figma "05 Empty, Error & Loading States": Home
+              Loading 214:558, Empty 214:684, Error 214:807 */}
           {isLoading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {[0, 1, 2, 3].map((i) => (
-                <RideCardSkeleton key={i} />
-              ))}
+            <div
+              aria-busy="true"
+              className="grid grid-cols-1 md:grid-cols-2 gap-4"
+            >
+              <RideCardSkeleton />
+              <RideCardSkeleton />
               <span className="sr-only">Loading rideshares…</span>
             </div>
           ) : error ? (
-            <ErrorState message={error} onRetry={() => reload()} />
+            <ErrorBanner
+              message="Couldn't load rideshares. Check your connection."
+              onRetry={() => reload()}
+            />
           ) : visibleRides.length === 0 ? (
-            <div className="bg-lift-surface border border-dashed border-lift-border-strong rounded-lg p-8 flex flex-col items-center gap-3 text-center">
-              {query.trim() || activeFilterCount > 0 ? (
-                <>
-                  <p className="font-semibold text-subhead-m md:text-subhead">
-                    {query.trim()
-                      ? `No rides match “${query.trim()}”`
-                      : "No rides match your filters"}
-                  </p>
-                  <p className="text-lift-secondary">
-                    Try a different place, day or time.
-                  </p>
-                  <LiftButton variant="outline" onClick={clearSearchAndFilters}>
-                    {activeFilterCount > 0
+            query.trim() || activeFilterCount > 0 ? (
+              <EmptyState
+                icon={emptySearchIcon}
+                title={
+                  query.trim()
+                    ? `No rides match “${query.trim()}”`
+                    : "No rides match your filters"
+                }
+                body="Try a different place, day or time."
+                action={{
+                  label:
+                    activeFilterCount > 0
                       ? "Clear search and filters"
-                      : "Clear search"}
-                  </LiftButton>
-                </>
-              ) : (
-                <>
-                  <p className="font-semibold text-subhead-m md:text-subhead">
-                    No upcoming rideshares yet
-                  </p>
-                  <p className="text-lift-secondary">
-                    Post one with “Create a rideshare” and others can join you.
-                  </p>
-                </>
-              )}
-            </div>
+                      : "Clear search",
+                  onClick: clearSearchAndFilters,
+                }}
+              />
+            ) : (
+              <EmptyState
+                icon={emptySearchIcon}
+                title="No rideshares yet"
+                body="Nobody has posted a ride from here yet. Post one and other students can join."
+                action={{ label: "Create a rideshare", to: "/schedule" }}
+              />
+            )
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {visibleRides.map((ride) => {

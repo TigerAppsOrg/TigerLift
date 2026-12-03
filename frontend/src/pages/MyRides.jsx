@@ -5,20 +5,26 @@ import RideDetails from "../components/RideDetails";
 import Button from "../components/Button";
 import PopUpMessage from "../components/PopUpMessage";
 import RideshareCard from "../components/lift/RideshareCard";
+import RideRequestCard from "../components/lift/RideRequestCard";
 import RideCardSkeleton from "../components/lift/RideCardSkeleton";
 import EmptyState from "../components/lift/EmptyState";
 import ErrorBanner from "../components/lift/ErrorBanner";
 import carIcon from "../assets/figma/car.svg";
 import useAutoRefresh from "../utils/useAutoRefresh";
-import { RIDES_CHANGED_EVENT } from "../utils/useRidesData";
 import useIsMobile from "../utils/useIsMobile";
 import { getRideCardStatus } from "../utils/rides";
+import {
+  notifyRidesChanged,
+  RIDES_CHANGED_EVENT,
+} from "../utils/useRidesData";
 import { handleShowPopupMessage } from "../utils/utils";
 
 // Your Rides, from Figma "My Rides" (desktop 57:1300, mobile 22:579) with
-// its loading, empty and error states. Every ride uses the shared
-// RideshareCard; poster-only extras (riders, requests to join) sit in a
-// RideDetails panel under the card.
+// its loading, empty and error states (Figma "05 Empty, Error & Loading
+// States": My Rides Loading 214:923, Empty 214:1122). Every ride uses the
+// shared RideshareCard with a RideDetails panel under it. Requests holds the
+// pending requests both ways: people asking to join the user's rides
+// (RideRequestCard) and the user's own requests still waiting for an answer.
 
 const HIGHLIGHT_MS = 2500;
 
@@ -31,6 +37,10 @@ const mergeRides = (posted, requested, newestFirst) =>
     const diff = new Date(a.arrival_time) - new Date(b.arrival_time);
     return newestFirst ? -diff : diff;
   });
+
+// the user's own request that the poster has not answered yet
+const isPendingRequest = (ride) =>
+  ride.kind === "requested" && ride.request_status === "pending";
 
 const SECTION_HEADING =
   "font-display text-mobile-h2 md:text-desktop-h2 text-content-primary";
@@ -101,7 +111,7 @@ export default function MyRides() {
   // pick up changes made by other users, e.g. the poster removing this rider
   useAutoRefresh(fetchMyRidesData);
 
-  // refresh after the user creates a ride from the navbar
+  // refresh when Accept/Deny on Home or in Alerts changes a ride
   useEffect(() => {
     window.addEventListener(RIDES_CHANGED_EVENT, fetchMyRidesData);
     return () =>
@@ -195,6 +205,7 @@ export default function MyRides() {
       });
       const responseData = await response.json();
       showPopup(responseData.success, responseData.message);
+      if (responseData.success) notifyRidesChanged();
       await fetchMyRidesData();
     } catch (error) {
       console.error("Error during fetch:", error);
@@ -267,8 +278,6 @@ export default function MyRides() {
         <RideDetails
           ride={ride}
           isPast={isPast}
-          respondingTo={respondingTo}
-          onRespond={handleRespond}
           // fills the grid row, so side-by-side panels end together
           className="flex-1"
         />
@@ -312,16 +321,14 @@ export default function MyRides() {
         <div aria-busy="true" className="flex flex-col gap-2">
           <span className="sr-only">Loading your rides</span>
           <RideCardSkeleton />
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
-            <RideCardSkeleton />
-            <RideCardSkeleton />
-          </div>
         </div>
       );
     }
 
     const posted = rides.active.filter((ride) => ride.kind === "posted");
-    const requested = rides.active.filter((ride) => ride.kind === "requested");
+    const requested = rides.active.filter(
+      (ride) => ride.kind === "requested" && !isPendingRequest(ride)
+    );
 
     return (
       <>
@@ -331,7 +338,7 @@ export default function MyRides() {
             onRetry={loadData}
           />
         )}
-        {rides.active.length === 0 ? (
+        {posted.length + requested.length === 0 ? (
           <EmptyState
             icon={carIcon}
             title="No upcoming rides"
@@ -347,6 +354,70 @@ export default function MyRides() {
       </>
     );
   };
+
+  // the first load is still running (not failed with nothing to show)
+  const isFirstLoading = !rides && !(loadError && !loading);
+
+  const renderRequests = () => {
+    if (!rides) {
+      // Figma shows 2 side by side on desktop, 1 on phones
+      return (
+        <div
+          aria-busy="true"
+          className="grid grid-cols-1 lg:grid-cols-2 gap-2"
+        >
+          <span className="sr-only">Loading your requests</span>
+          <RideCardSkeleton />
+          <RideCardSkeleton className="hidden lg:flex" />
+        </div>
+      );
+    }
+
+    const incoming = rides.active
+      .filter((ride) => ride.kind === "posted")
+      .flatMap((ride) =>
+        (ride.requested_riders || []).map(([netid, fullName, , note]) => ({
+          ride,
+          netid,
+          fullName,
+          note,
+        }))
+      );
+    const outgoing = rides.active.filter(isPendingRequest);
+
+    if (incoming.length + outgoing.length === 0) {
+      return (
+        <EmptyState
+          title="No requests yet"
+          body="When someone asks to join your ride, or you ask to join one, it shows up here."
+        />
+      );
+    }
+
+    return (
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
+        {incoming.map(({ ride, netid, fullName, note }) => {
+          const key = `${ride.id}:${netid}`;
+          return (
+            <RideRequestCard
+              key={key}
+              ride={ride}
+              fullName={fullName}
+              note={note}
+              isResponding={respondingTo === key}
+              disabled={respondingTo !== null && respondingTo !== key}
+              onRespond={(action) => handleRespond(ride, netid, action)}
+            />
+          );
+        })}
+        {outgoing.map((ride) => renderRide(ride, false))}
+      </div>
+    );
+  };
+
+  const hasIncomingRequests = rides?.active.some(
+    (ride) => ride.kind === "posted" && ride.requested_riders?.length > 0
+  );
 
   return (
     <div className="px-gutter-mobile pt-4 pb-6 md:px-gutter md:py-12 flex flex-col gap-6 md:gap-12">
@@ -367,6 +438,28 @@ export default function MyRides() {
         </h2>
         {renderUpcoming()}
       </section>
+
+      {(rides || isFirstLoading) && (
+        <section
+          aria-labelledby="requests-heading"
+          className="flex flex-col gap-2 md:gap-4"
+        >
+          <h2
+            id="requests-heading"
+            className={`${SECTION_HEADING} flex items-center gap-2.5`}
+          >
+            {/* Figma's lime dot marks requests waiting on the user */}
+            {hasIncomingRequests && (
+              <span
+                aria-hidden="true"
+                className="inline-block size-6 shrink-0 rounded-full bg-fill-accent"
+              />
+            )}
+            Requests
+          </h2>
+          {renderRequests()}
+        </section>
+      )}
 
       {rides && rides.past.length > 0 && (
         <section
