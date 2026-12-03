@@ -4,7 +4,7 @@ import { ErrorState } from "../components/lift/PageStates";
 // the content area like "Rideshare Detail, Not Available" (214:1280).
 const NotFound = () => {
   return (
-    <div className="min-h-[60vh] flex items-center justify-center px-5 md:px-8">
+    <div className="min-h-[60vh] md:min-h-[calc(100vh-theme(spacing.nav))] px-5 md:px-16 py-12 flex items-center justify-center">
       <ErrorState
         title="Page not found"
         message="The page you're looking for doesn't exist."

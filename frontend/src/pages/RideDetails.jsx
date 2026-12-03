@@ -396,11 +396,6 @@ export default function RideDetails() {
   // Figma Error State, Type=Full ("Rideshare Detail, Not Available" 214:1280,
   // "Offline" 213:1545), and drop the back arrow as those frames do.
   const isFullPageState = !isLoading && (error || !ride);
-  const fullPageState = (children) => (
-    <div className="min-h-[60vh] flex items-center justify-center">
-      {children}
-    </div>
-  );
 
   let content;
   if (isLoading) {
@@ -415,21 +410,19 @@ export default function RideDetails() {
     );
   } else if (error) {
     const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
-    content = fullPageState(
-      isOffline ? (
-        <ErrorState
-          icon={wifiOffIcon}
-          title="You're offline"
-          message="Reconnect to see the latest seats and riders for this ride."
-          onRetry={() => reload()}
-        />
-      ) : (
-        <ErrorState onRetry={() => reload()} />
-      )
+    content = isOffline ? (
+      <ErrorState
+        icon={wifiOffIcon}
+        title="You're offline"
+        message="Reconnect to see the latest seats and riders for this ride."
+        onRetry={() => reload()}
+      />
+    ) : (
+      <ErrorState onRetry={() => reload()} />
     );
   } else if (!ride) {
     // deleted, already left, or an id that never existed
-    content = fullPageState(
+    content = (
       <ErrorState
         icon={searchDangerIcon}
         title="This ride isn't available"
@@ -590,25 +583,36 @@ export default function RideDetails() {
     );
   }
 
+  const popup = popupMessageInfo.message && (
+    <PopUpMessage
+      status={popupMessageInfo.status}
+      message={popupMessageInfo.message}
+    />
+  );
+
+  if (isFullPageState) {
+    // Web/13 centres the Error State in the whole area under the nav
+    // ("Mobile-Hero": px-64 py-48, items and justify centre).
+    return (
+      <div className="text-lift-ink min-h-[60vh] md:min-h-[calc(100vh-theme(spacing.nav))] px-5 md:px-16 py-12 flex flex-col items-center justify-center">
+        {popup}
+        {content}
+      </div>
+    );
+  }
+
   return (
     <div className="text-lift-ink">
       <div className="max-w-[1312px] mx-auto px-5 md:px-8 lg:px-16 pt-8 md:pt-12 md:pb-12 flex flex-col gap-4">
-        {popupMessageInfo.message && (
-          <PopUpMessage
-            status={popupMessageInfo.status}
-            message={popupMessageInfo.message}
-          />
-        )}
-        {!isFullPageState && (
-          <button
-            type="button"
-            onClick={goBack}
-            aria-label="Back"
-            className="self-start size-8 flex items-center justify-center rounded hover:bg-lift-subtle"
-          >
-            <img src={arrowLeftIcon} alt="" width="24" height="24" />
-          </button>
-        )}
+        {popup}
+        <button
+          type="button"
+          onClick={goBack}
+          aria-label="Back"
+          className="self-start size-8 flex items-center justify-center rounded hover:bg-lift-subtle"
+        >
+          <img src={arrowLeftIcon} alt="" width="24" height="24" />
+        </button>
         {content}
       </div>
     </div>
