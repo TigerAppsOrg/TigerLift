@@ -8,6 +8,9 @@ import LiftButton, {
   liftButtonClasses,
 } from "../components/lift/LiftButton.jsx";
 import { ErrorState } from "../components/lift/PageStates.jsx";
+import { SkeletonBlock } from "../components/lift/RideCardSkeleton.jsx";
+import searchDangerIcon from "../assets/figma/search-danger.svg";
+import wifiOffIcon from "../assets/figma/wifi-off.svg";
 import arrowLeftIcon from "../assets/figma/arrow-left.svg";
 import menuIcon from "../assets/figma/menu.svg";
 import useRidesData from "../utils/useRidesData";
@@ -327,19 +330,21 @@ function PickupCard({ ride, className = "" }) {
   );
 }
 
+// No Figma frame for loading here: the page's layout drawn with the Figma
+// "Skeleton/Block" (211:179).
 function DetailsSkeleton() {
   return (
-    <div className="flex flex-col gap-4 animate-pulse" aria-hidden="true">
+    <div className="flex flex-col gap-4" aria-hidden="true">
       <div className="flex items-center gap-2">
-        <div className="size-[34px] md:size-16 rounded-full bg-lift-subtle" />
+        <SkeletonBlock className="size-[34px] md:size-16 rounded-full" />
         <div className="flex flex-col gap-2">
-          <div className="h-5 w-40 bg-lift-subtle rounded" />
-          <div className="h-4 w-24 bg-lift-subtle rounded" />
+          <SkeletonBlock className="h-5 w-40" />
+          <SkeletonBlock className="h-4 w-24" />
         </div>
       </div>
-      <div className="h-10 w-3/4 bg-lift-subtle rounded" />
-      <div className="h-10 w-2/3 bg-lift-subtle rounded" />
-      <div className="h-24 w-full bg-lift-subtle rounded" />
+      <SkeletonBlock className="h-10 w-3/4" />
+      <SkeletonBlock className="h-10 w-2/3" />
+      <SkeletonBlock className="h-24 w-full" />
     </div>
   );
 }
@@ -387,29 +392,50 @@ export default function RideDetails() {
     }
   };
 
+  // Not-available and error states replace the whole content area with the
+  // Figma Error State, Type=Full ("Rideshare Detail, Not Available" 214:1280,
+  // "Offline" 213:1545), and drop the back arrow as those frames do.
+  const isFullPageState = !isLoading && (error || !ride);
+  const fullPageState = (children) => (
+    <div className="min-h-[60vh] flex items-center justify-center">
+      {children}
+    </div>
+  );
+
   let content;
   if (isLoading) {
     content = (
-      <div className="md:bg-lift-surface md:border md:border-lift-border-strong md:rounded-lg md:p-5">
+      <div
+        aria-busy="true"
+        className="md:bg-surface md:border md:border-line-strong md:rounded-lg md:p-5"
+      >
         <DetailsSkeleton />
         <span className="sr-only">Loading ride…</span>
       </div>
     );
   } else if (error) {
-    content = <ErrorState message={error} onRetry={() => reload()} />;
+    const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
+    content = fullPageState(
+      isOffline ? (
+        <ErrorState
+          icon={wifiOffIcon}
+          title="You're offline"
+          message="Reconnect to see the latest seats and riders for this ride."
+          onRetry={() => reload()}
+        />
+      ) : (
+        <ErrorState onRetry={() => reload()} />
+      )
+    );
   } else if (!ride) {
-    content = (
-      <div className="bg-lift-surface border border-lift-border rounded-lg p-6 flex flex-col items-start gap-3">
-        <h1 className="font-display font-bold text-h2-m md:text-h3">
-          This ride isn’t available
-        </h1>
-        <p className="text-lift-secondary">
-          It may have already left, or the poster deleted it.
-        </p>
-        <Link to="/allrides" className={liftButtonClasses("primary")}>
-          Find another ride
-        </Link>
-      </div>
+    // deleted, already left, or an id that never existed
+    content = fullPageState(
+      <ErrorState
+        icon={searchDangerIcon}
+        title="This ride isn't available"
+        message="The poster may have cancelled it, or it has already left. Look for another ride."
+        action={{ label: "Back to rides", to: "/allrides" }}
+      />
     );
   } else {
     const role = getViewerRole(
@@ -573,14 +599,16 @@ export default function RideDetails() {
             message={popupMessageInfo.message}
           />
         )}
-        <button
-          type="button"
-          onClick={goBack}
-          aria-label="Back"
-          className="self-start size-8 flex items-center justify-center rounded hover:bg-lift-subtle"
-        >
-          <img src={arrowLeftIcon} alt="" width="24" height="24" />
-        </button>
+        {!isFullPageState && (
+          <button
+            type="button"
+            onClick={goBack}
+            aria-label="Back"
+            className="self-start size-8 flex items-center justify-center rounded hover:bg-lift-subtle"
+          >
+            <img src={arrowLeftIcon} alt="" width="24" height="24" />
+          </button>
+        )}
         {content}
       </div>
     </div>
