@@ -92,7 +92,9 @@ export default function Navbar({ user_info }) {
     newNotifications,
     pastNotifications,
     isLoading,
+    error: notifsError,
     hasUnread,
+    fetchNotifs,
     handleReadNotif,
     markAllRead,
     clearAll,
@@ -170,6 +172,8 @@ export default function Navbar({ user_info }) {
         id={alertsPanelId}
         isOpen={showNotifications}
         isLoading={isLoading}
+        error={notifsError}
+        onRetry={() => fetchNotifs()}
         onClose={() => setOpenPanel(null)}
         new_notifs={newNotifications}
         past_notifs={pastNotifications}

@@ -14,10 +14,11 @@ const toNotif = (row) => ({
 // actions. Moved out of Navbar.jsx unchanged (TIG-340).
 export default function useNotifications() {
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState(false); // last non-silent load failed
   const [newNotifications, setNewNotifications] = useState([]);
   const [pastNotifications, setPastNotifications] = useState([]);
 
-  // silent: refresh without showing the loading icon (used for auto-refresh)
+  // silent: refresh without showing the loading rows (used for auto-refresh)
   const fetchNotifs = async (silent = false) => {
     if (!silent) {
       setIsLoading(true);
@@ -34,11 +35,15 @@ export default function useNotifications() {
       const data_response = await response.json();
       setNewNotifications(data_response.new_notifs.map(toNotif));
       setPastNotifications(data_response.past_notifs.map(toNotif));
-      setIsLoading(false);
-    } catch (error) {
-      console.error("Error fetching notifications:", error);
+      setError(false);
+    } catch (err) {
+      console.error("Error fetching notifications:", err);
       if (!silent) {
-        alert("Failed to load notifications.");
+        setError(true);
+      }
+    } finally {
+      if (!silent) {
+        setIsLoading(false);
       }
     }
   };
@@ -109,6 +114,7 @@ export default function useNotifications() {
     newNotifications,
     pastNotifications,
     isLoading,
+    error,
     hasUnread: newNotifications.length > 0,
     fetchNotifs,
     handleReadNotif,
