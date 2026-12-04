@@ -182,3 +182,53 @@ def test_rides_completed_counts_past_rides_taken(api):
     assert get_profile(api, "poster")["rides_completed"] == 1
     assert get_profile(api, "rider")["rides_completed"] == 1
     assert get_profile(api, "rider2")["rides_completed"] == 0
+
+
+# --- databases from before profiles -----------------------------------------
+
+
+def test_migration_replaces_pre_2024_users_table(api):
+    # production still had the original Users table (id, netid, name, email),
+    # so 004_users.sql's CREATE TABLE IF NOT EXISTS did nothing there
+    conn = database.connect()
+    with conn.cursor() as cursor:
+        cursor.execute(
+            """
+            DROP TABLE IF EXISTS Users, LegacyUsers;
+            CREATE TABLE Users (
+                id SERIAL PRIMARY KEY,
+                netid VARCHAR(10) UNIQUE NOT NULL,
+                name VARCHAR(50) NOT NULL,
+                email VARCHAR(50) UNIQUE NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+            INSERT INTO Users (netid, name, email)
+                VALUES ('rider', 'Old Name', 'old@princeton.edu');
+            DELETE FROM SchemaMigrations WHERE filename = '005_replace_legacy_users.sql';
+            """
+        )
+    conn.commit()
+    conn.close()
+
+    database.run_migrations()
+
+    try:
+        save_profile(api, "rider", phone_number="6095551234", class_year="2028")
+        profile = get_profile(api, "rider")
+        assert profile["display_name"] == "Rae Rider"
+        assert profile["phone_number"] == "6095551234"
+        assert profile["class_year"] == 2028
+
+        # the old rows are kept, not deleted
+        conn = database.connect()
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT name FROM LegacyUsers WHERE netid = 'rider';")
+            assert cursor.fetchone() == ("Old Name",)
+        conn.close()
+    finally:
+        conn = database.connect()
+        with conn.cursor() as cursor:
+            cursor.execute("DROP TABLE IF EXISTS LegacyUsers;")
+        conn.commit()
+        conn.close()
