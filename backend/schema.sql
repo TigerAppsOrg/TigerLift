@@ -37,3 +37,13 @@ CREATE TABLE IF NOT EXISTS Notifications (
     status VARCHAR(10),
     ride_id INTEGER REFERENCES Rides(id) ON DELETE SET NULL
 );
+
+CREATE TABLE IF NOT EXISTS Users (
+    netid VARCHAR(20) PRIMARY KEY,
+    display_name VARCHAR(100),
+    email VARCHAR(100),
+    phone_number VARCHAR(20),
+    class_year SMALLINT CHECK (class_year BETWEEN 1900 AND 2200),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);

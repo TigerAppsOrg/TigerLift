@@ -1,6 +1,10 @@
 import { useState, useEffect } from "react";
 import useAutoRefresh from "./useAutoRefresh";
 
+// Fired by the Profile page's "Notifications" row; the navbar opens its
+// Alerts panel when it hears it.
+export const OPEN_ALERTS_EVENT = "tigerlift:open-alerts";
+
 const toNotif = (row) => ({
   id: row[0],
   message: row[1],
