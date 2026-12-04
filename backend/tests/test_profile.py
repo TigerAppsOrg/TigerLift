@@ -3,6 +3,7 @@ Tests for user profiles: the Users row created on login, GET /api/profile and
 POST /api/profile.
 """
 
+import os
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -182,3 +183,48 @@ def test_rides_completed_counts_past_rides_taken(api):
     assert get_profile(api, "poster")["rides_completed"] == 1
     assert get_profile(api, "rider")["rides_completed"] == 1
     assert get_profile(api, "rider2")["rides_completed"] == 0
+
+
+def test_legacy_users_table_is_replaced(api):
+    """The pre-2024 Users table has name/email and no profile columns."""
+    migration = os.path.join(
+        os.path.dirname(database.__file__),
+        "migrations",
+        "005_users_profile_columns.sql",
+    )
+    with open(migration) as f:
+        repair = f.read()
+
+    conn = database.connect()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("ALTER TABLE users RENAME TO users_new_backup")
+            cursor.execute(
+                """
+                CREATE TABLE users (
+                    id SERIAL PRIMARY KEY,
+                    netid VARCHAR(10) UNIQUE NOT NULL,
+                    name VARCHAR(50) NOT NULL,
+                    email VARCHAR(50) UNIQUE NOT NULL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+                """
+            )
+            cursor.execute(repair)
+        conn.commit()
+
+        login(api, "rider")
+        profile = get_profile(api, "rider")
+        assert profile["display_name"] == "Rae Rider"
+        assert profile["email"] == "rider@princeton.edu"
+        assert profile["phone_number"] is None
+    finally:
+        conn.rollback()
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT to_regclass('public.users_new_backup')")
+            if cursor.fetchone()[0]:
+                cursor.execute("DROP TABLE IF EXISTS users")
+                cursor.execute("ALTER TABLE users_new_backup RENAME TO users")
+        conn.commit()
+        conn.close()
