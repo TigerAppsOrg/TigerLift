@@ -1,12 +1,13 @@
 import { useMemo, useRef, useState } from "react";
 import Autocomplete from "react-google-autocomplete";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import PopUpMessage from "../components/PopUpMessage.jsx";
 import RideshareCard from "../components/lift/RideshareCard.jsx";
 import RideRequestCard from "../components/lift/RideRequestCard.jsx";
 import DateTimePicker from "../components/DateTimePicker.jsx";
 import Label from "../components/lift/Label.jsx";
 import LiftButton from "../components/lift/LiftButton.jsx";
+import dayjs from "dayjs";
 import RideCardSkeleton from "../components/lift/RideCardSkeleton.jsx";
 import EmptyState from "../components/lift/EmptyState.jsx";
 import ErrorBanner from "../components/lift/ErrorBanner.jsx";
@@ -64,14 +65,29 @@ const getCardAction = (ride, status, requestStatus) => {
 export default function Home({ user_info }) {
   const { dashboard, myRides, isLoading, error, reload, refresh } =
     useRidesData();
+  const [params] = useSearchParams();
+
+  const dateParam = params.get("date") ?? null;
+  const timeParam = params.get("time") ?? null;
+
+  const searchDate = dateParam ? dayjs(dateParam) : null;
+  const searchTime = timeParam ? dayjs(`${dateParam ?? dayjs().format("YYYY-MM-DD")}T${timeParam}`) : null;
+  // The landing page sends place ids. Filters compare ride.origin.id to
+  // place.place_id, so a bare id string would hide every ride.
+  const placeFromParam = (id) => (id ? { place_id: id } : null);
+
   const [query, setQuery] = useState("");
   // place and arrival-time filters, behind the "Filters" button
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [originFilter, setOriginFilter] = useState(null);
-  const [destinationFilter, setDestinationFilter] = useState(null);
-  const [afterDate, setAfterDate] = useState(null);
-  const [afterTime, setAfterTime] = useState(null);
-  const [beforeDate, setBeforeDate] = useState(null);
+  const [filtersOpen, setFiltersOpen] = useState(
+    Boolean(params.get("origin") || params.get("destination") || dateParam || timeParam)
+  );
+  const [originFilter, setOriginFilter] = useState(placeFromParam(params.get("origin")));
+  const [destinationFilter, setDestinationFilter] = useState(
+    placeFromParam(params.get("destination"))
+  );
+  const [afterDate, setAfterDate] = useState(searchDate);
+  const [afterTime, setAfterTime] = useState(searchTime);
+  const [beforeDate, setBeforeDate] = useState(searchDate);
   const [beforeTime, setBeforeTime] = useState(null);
   const originInputRef = useRef(null);
   const destinationInputRef = useRef(null);
@@ -228,6 +244,7 @@ export default function Home({ user_info }) {
                   options={autocompleteOptions}
                   placeholder="Any origin"
                   className={filterInputClasses}
+                  defaultValue={params.get("origin_name") || undefined}
                   ref={originInputRef}
                   onPlaceSelected={(place) =>
                     place?.place_id && setOriginFilter(place)
@@ -243,6 +260,7 @@ export default function Home({ user_info }) {
                   options={autocompleteOptions}
                   placeholder="Any destination"
                   className={filterInputClasses}
+                  defaultValue={params.get("destination_name") || undefined}
                   ref={destinationInputRef}
                   onPlaceSelected={(place) =>
                     place?.place_id && setDestinationFilter(place)

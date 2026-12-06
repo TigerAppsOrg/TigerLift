@@ -62,7 +62,11 @@ def login():
     database.upsert_user(
         user_info["netid"], user_info["displayname"], user_info["mail"]
     )
-    return redirect(f"{FRONTEND_URL}/allrides")
+    # The landing page sends a same-site path so a search survives login.
+    next_path = request.args.get("next", "/allrides")
+    if not next_path.startswith("/") or next_path.startswith("//"):
+        next_path = "/allrides"
+    return redirect(f"{FRONTEND_URL}{next_path}")
 
 
 @app.route("/api/logout", methods=["GET"])

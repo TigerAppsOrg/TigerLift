@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import Autocomplete from "react-google-autocomplete";
 import DateTimePicker from "../components/DateTimePicker.jsx";
 import Button from "../components/Button.jsx";
 import IconButton from "../components/IconButton.jsx";
 import RideshareCard from "../components/lift/RideshareCard.jsx";
+import LocationRow from "../components/LocationRow.jsx";
 import TextField from "../components/lift/TextField.jsx";
 import SeatStepper from "../components/lift/SeatStepper.jsx";
 import ErrorBanner from "../components/lift/ErrorBanner.jsx";
 import chevronDown from "../assets/figma/chevron-down.svg";
 import switchIcon from "../assets/figma/switch.svg";
+
 import {
   MAX_CAPACITY,
   NOTE_MAX_LENGTH,
@@ -26,11 +27,6 @@ import useProfile from "../utils/useProfile";
 // Schedule a Ride, from Figma "Create a Rideshare" (desktop 56:1029) and
 // "Schedule a Ride" (mobile 20:218). Posts to /api/addride, then sends the
 // poster to the new ride on Your Rides.
-
-const AUTOCOMPLETE_OPTIONS = {
-  fields: ["formatted_address", "geometry", "name", "place_id"],
-  types: ["establishment", "geocode"], // businesses and addresses
-};
 
 const DEFAULT_SEATS = 3;
 
@@ -67,83 +63,6 @@ const validate = ({ origin, destination, date, time, phone }) => {
   return errors;
 };
 
-// Under a chosen place: the airport's full name (so PHL and EWR are hard to
-// confuse) or the place's address. When the field already shows the
-// airport's name, the line adds its code and address instead of repeating it.
-function PlaceDetail({ place }) {
-  if (!place?.place_id) return null;
-  const location = placeToLocation(place);
-  const airportName = getAirportFullName(location);
-  const nameShown =
-    airportName &&
-    place.name &&
-    airportName.toLowerCase().includes(place.name.toLowerCase());
-  const code = getAirport(location)?.code;
-  const text = !airportName
-    ? place.formatted_address
-    : nameShown
-      ? [code, place.formatted_address].filter(Boolean).join(" · ")
-      : airportName;
-  return (
-    <p className="flex items-center gap-1 text-mobile-small md:text-desktop-small text-content-secondary">
-      {airportName && (
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="currentColor"
-          className="size-4 shrink-0"
-          aria-hidden="true"
-        >
-          <path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z" />
-        </svg>
-      )}
-      <span className="min-w-0">{text}</span>
-    </p>
-  );
-}
-
-function LocationRow({
-  id,
-  label,
-  placeholder,
-  inputRef,
-  place,
-  onSelect,
-  onClear,
-  errorId,
-  className = "",
-  children,
-}) {
-  return (
-    <div
-      className={`relative flex flex-col gap-1 p-4 pr-14 md:px-6 md:py-4 md:pr-16 ${className}`}
-    >
-      <label
-        htmlFor={id}
-        className="text-mobile-small-bold md:text-desktop-small text-content-primary"
-      >
-        {label}
-      </label>
-      <Autocomplete
-        id={id}
-        ref={inputRef}
-        apiKey={import.meta.env.VITE_GOOGLE_API_KEY}
-        options={AUTOCOMPLETE_OPTIONS}
-        placeholder={placeholder}
-        onPlaceSelected={onSelect}
-        // typing again means the chosen place no longer matches the text
-        onChange={onClear}
-        // Enter picks a suggestion; don't let it submit the form
-        onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
-        aria-invalid={errorId ? true : undefined}
-        aria-describedby={errorId}
-        className="w-full min-w-0 text-ellipsis bg-transparent border-0 p-0 outline-none font-display text-mobile-h3 md:text-desktop-h3 text-content-primary placeholder:text-content-placeholder"
-      />
-      <PlaceDetail place={place} />
-      {children}
-    </div>
-  );
-}
 
 export default function ScheduleRide({ user }) {
   const navigate = useNavigate();
