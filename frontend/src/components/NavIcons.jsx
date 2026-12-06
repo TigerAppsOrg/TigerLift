@@ -47,7 +47,7 @@ export function PersonIcon({ size = 32, className }) {
   );
 }
 
-// Named RidesIcon so it does not clash with the legacy CarIcon component.
+// The car icon for the Rides tab.
 export function RidesIcon({ size = 24, className }) {
   return (
     <Svg size={size} viewBox="0 0 24 24" className={className}>

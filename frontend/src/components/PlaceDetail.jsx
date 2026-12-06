@@ -1,3 +1,5 @@
+import { getAirport, getAirportFullName, placeToLocation } from "../utils/utils";
+
 // Under a chosen place: the airport's full name (so PHL and EWR are hard to
 // confuse) or the place's address. When the field already shows the
 // airport's name, the line adds its code and address instead of repeating it.

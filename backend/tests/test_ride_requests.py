@@ -180,6 +180,16 @@ def test_respond_to_request_accept_and_reject(api, ride_id):
     request_ride(api, "rider", ride_id)
     request_ride(api, "rider2", ride_id)
 
+    # Join-request alerts carry ride_id for deep-linking / Accept-Deny.
+    poster_notifs = api.as_user("poster").get("/api/notifications").get_json()
+    join_alerts = [
+        n
+        for n in poster_notifs["new_notifs"]
+        if "requested to join" in n[3]
+    ]
+    assert len(join_alerts) == 2
+    assert all(n[5] == ride_id for n in join_alerts)
+
     accept = api.as_user("poster").post(
         "/api/respondtorequest",
         json={"rideid": ride_id, "requester_id": "rider", "action": "accept"},
@@ -193,6 +203,16 @@ def test_respond_to_request_accept_and_reject(api, ride_id):
     assert rider_status(api, "rider", ride_id) == "accepted"
     assert rider_status(api, "rider2", ride_id) == "rejected"
     assert poster_lists(api, ride_id) == (["rider"], [])
+    # Poster's join-request alerts disappear after Accept/Deny.
+    assert not any(
+        "requested to join" in s for s in notification_subjects(api, "poster")
+    )
+    assert "🚗 Your request to join a Rideshare was accepted!" in notification_subjects(
+        api, "rider"
+    )
+    assert "🚗 Your request to join a Rideshare was declined" in notification_subjects(
+        api, "rider2"
+    )
 
 
 def test_respond_to_request_only_for_own_ride(api, ride_id):
@@ -264,8 +284,9 @@ def test_full_request_accept_remove_rerequest_cancel_cycle(api, ride_id):
         "🚗 You were removed from a Rideshare",
         "🚗 Your request to join a Rideshare was accepted!",
     ]
+    # The first "requested to join" alert is removed when the poster accepts;
+    # only the second request (canceled before accept) remains, plus cancel.
     assert notification_subjects(api, "poster") == [
         "🚗 Rae Rider canceled their request to join your Rideshare",
-        "🚗 Rae Rider requested to join your Rideshare!",
         "🚗 Rae Rider requested to join your Rideshare!",
     ]

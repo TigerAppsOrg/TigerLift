@@ -4,9 +4,11 @@ import { ConfigProvider } from "antd";
 import Home from "./pages/Home";
 import RideDetails from "./pages/RideDetails";
 import MyRides from "./pages/MyRides";
+import Profile, { PersonalInformation } from "./pages/Profile";
 import ScheduleRide from "./pages/ScheduleRide";
 import NotFound from "./pages/NotFound";
 import Navbar from "./components/Navbar";
+import LoggedOutNav from "./components/LoggedOutNav";
 import tailwindConfig from "../tailwind.config.js";
 import LoadingIcon from "./components/LoadingIcon";
 import DateTimePicker from "./components/DateTimePicker";
@@ -53,9 +55,6 @@ function App() {
       .finally(() => setLoading(false));
   }, []);
 
-
-  if (loading) return <LoadingIcon carColor="bg-theme_medium_2" />;
-
   const clearSearchError = () => setErrors({});
 
   const swapPlaces = () => {
@@ -81,8 +80,14 @@ function App() {
     }
 
     const params = new URLSearchParams();
-    if (origin?.place_id) params.set("origin", origin.place_id);
-    if (destination?.place_id) params.set("destination", destination.place_id);
+    if (origin?.place_id) {
+      params.set("origin", origin.place_id);
+      if (origin.name) params.set("origin_name", origin.name);
+    }
+    if (destination?.place_id) {
+      params.set("destination", destination.place_id);
+      if (destination.name) params.set("destination_name", destination.name);
+    }
     if (date) params.set("date", date.format("YYYY-MM-DD"));
     if (time) params.set("time", time.format("HH:mm"));
 
@@ -91,6 +96,10 @@ function App() {
     // Leave the React app for the backend's CAS login, carrying the target.
     window.location.href = `/api/login?next=${encodeURIComponent(target)}`;
   };
+
+  if (loading) {
+    return <LoadingIcon />;
+  }
 
   return (
     <ConfigProvider
@@ -104,16 +113,10 @@ function App() {
             cellRangeBorderColor:
               tailwindConfig.theme.extend.colors.theme_medium_1,
           },
-          Input: {
-            hoverBorderColor: tailwindConfig.theme.extend.colors.theme_medium_1,
-            activeBorderColor:
-              tailwindConfig.theme.extend.colors.theme_medium_1,
-            activeShadow: "none",
-          },
         },
       }}
     >
-      <div className="flex flex-col h-screen">
+      <div className="flex flex-col h-full">
         {user ? (
           <div className="h-full">
             <Navbar user_info={user} />
@@ -130,13 +133,18 @@ function App() {
                   path="/schedule"
                   element={<ScheduleRide user={user} />}
                 />
+                <Route path="/profile" element={<Profile />} />
+                <Route
+                  path="/profile/personal"
+                  element={<PersonalInformation />}
+                />
                 <Route path="/*" element={<NotFound />} />
               </Routes>
             </main>
           </div>
         ) : (
-          <div className="h-full flex flex-col">
-            <Navbar />
+          <div className="min-h-screen flex flex-col">
+            <LoggedOutNav />
             <main className="relative flex-1 min-h-0 overflow-y-auto grid place-items-center px-gutter-mobile md:px-gutter">
               <div>
                 <img className="absolute right-0 bottom-4 w-1/4 max-w-sm h-auto hidden lg:block" src={carFront} />

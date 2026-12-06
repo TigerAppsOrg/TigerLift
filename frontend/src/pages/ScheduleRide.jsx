@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import DateTimePicker from "../components/DateTimePicker.jsx";
 import Button from "../components/Button.jsx";
@@ -15,12 +15,14 @@ import {
   MAX_CAPACITY,
   NOTE_MAX_LENGTH,
   normalizePhoneNumber,
+  formatPhoneNumber,
   placeToLocation,
   flipFields,
   getAirport,
   getAirportFullName,
 } from "../utils/utils";
 import { fromEasternWallTime } from "../utils/easternTime";
+import useProfile from "../utils/useProfile";
 
 // Schedule a Ride, from Figma "Create a Rideshare" (desktop 56:1029) and
 // "Schedule a Ride" (mobile 20:218). Posts to /api/addride, then sends the
@@ -79,6 +81,17 @@ export default function ScheduleRide({ user }) {
   const originRef = useRef(null);
   const destinationRef = useRef(null);
   const phoneRef = useRef(null);
+
+  // prefill the phone number saved on the user's profile (TIG-346); never
+  // overwrite something they've already typed
+  const { profile } = useProfile();
+  useEffect(() => {
+    if (profile?.phone_number) {
+      setPhone((current) =>
+        current ? current : formatPhoneNumber(profile.phone_number)
+      );
+    }
+  }, [profile]);
 
   const clearError = (...fields) =>
     setErrors((current) => {

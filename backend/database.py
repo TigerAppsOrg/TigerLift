@@ -48,12 +48,15 @@ def database_setup():
             subject TEXT NOT NULL,
             message TEXT NOT NULL,
             notification_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            status VARCHAR(10)
+            status VARCHAR(10),
+            ride_id INTEGER REFERENCES Rides(id) ON DELETE SET NULL
         );
 
         -- Bring existing databases up to date. Every statement here must be
         -- safe to re-run, since this block runs on each startup.
         ALTER TABLE Notifications ADD COLUMN IF NOT EXISTS status VARCHAR(10);
+        ALTER TABLE Notifications ADD COLUMN IF NOT EXISTS ride_id INTEGER
+            REFERENCES Rides(id) ON DELETE SET NULL;
         ALTER TABLE RideRequests ADD COLUMN IF NOT EXISTS note VARCHAR(300);
         ALTER TABLE RideRequests DROP CONSTRAINT IF EXISTS riderequests_status_check;
         ALTER TABLE RideRequests ADD CONSTRAINT riderequests_status_check
@@ -946,7 +949,7 @@ def get_user_notifs(netid):
     Given user's netid, finds that user's notifs
     """
     sql_command = """
-            SELECT id, message, notification_time, subject, status
+            SELECT id, message, notification_time, subject, status, ride_id
             FROM Notifications 
             WHERE netid = %s
             ORDER BY notification_time DESC
@@ -970,15 +973,16 @@ def get_user_notifs(netid):
         return None
 
 
-def add_notification(netid, subject, message):
+def add_notification(netid, subject, message, ride_id=None):
     """
-    Adds the relevant message to notification table
+    Adds the relevant message to notification table.
+    ride_id links the alert to a rideshare for deep-linking / Accept-Deny.
     """
     sql_command = """
-            INSERT INTO Notifications (netid, message, notification_time, subject)
-            VALUES (%s, %s, CURRENT_TIMESTAMP, %s)
+            INSERT INTO Notifications (netid, message, notification_time, subject, ride_id)
+            VALUES (%s, %s, CURRENT_TIMESTAMP, %s, %s)
         """
-    values = (netid, message, subject)
+    values = (netid, message, subject, ride_id)
 
     conn = connect()
     if conn:
@@ -991,6 +995,35 @@ def add_notification(netid, subject, message):
         except Exception as e:
             print(f"Error adding to notifications: {e}")
             return None  # meaning error
+        finally:
+            conn.close()
+    else:
+        print("Failed to establish a database connection.")
+        return None
+
+
+def delete_join_request_notification(netid, ride_id, requester_name):
+    """
+    Removes the poster's 'requested to join' alert for a rider after Accept/Deny.
+    """
+    sql_command = """
+            DELETE FROM Notifications
+            WHERE netid = %s
+              AND ride_id = %s
+              AND subject LIKE %s
+        """
+    values = (netid, ride_id, f"%{requester_name} requested to join%")
+
+    conn = connect()
+    if conn:
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute(sql_command, values)
+                conn.commit()
+                return True
+        except Exception as e:
+            print(f"Error deleting join-request notification: {e}")
+            return None
         finally:
             conn.close()
     else:
@@ -1084,6 +1117,126 @@ def clear_all_users_notifications(netid):
     else:
         print("Failed to establish a database connection.")
         return None
+
+
+def upsert_user(netid, display_name, email):
+    """
+    Creates the user's row on login, or refreshes their name and email from
+    CAS. Never touches a saved phone number or class year.
+    """
+    sql_command = """
+        INSERT INTO Users (netid, display_name, email)
+        VALUES (%s, %s, %s)
+        ON CONFLICT (netid) DO UPDATE
+        SET display_name = EXCLUDED.display_name,
+            email = EXCLUDED.email,
+            updated_at = CURRENT_TIMESTAMP;
+    """
+
+    conn = connect()
+    if conn:
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute(sql_command, (netid, display_name, email))
+                conn.commit()
+                return True
+        except Exception as e:
+            print(f"Error saving user: {e}")
+        finally:
+            conn.close()
+    else:
+        print("Connection not established.")
+    return False
+
+
+def get_user(netid):
+    """
+    Returns the user's row as a dict (netid, display_name, email,
+    phone_number, class_year), or None if there isn't one.
+    """
+    sql_command = """
+        SELECT netid, display_name, email, phone_number, class_year
+        FROM Users WHERE netid = %s;
+    """
+
+    conn = connect()
+    if conn:
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute(sql_command, (netid,))
+                row = cursor.fetchone()
+                if row:
+                    keys = ("netid", "display_name", "email", "phone_number", "class_year")
+                    return dict(zip(keys, row))
+        except Exception as e:
+            print(f"Error fetching user: {e}")
+        finally:
+            conn.close()
+    else:
+        print("Connection not established.")
+    return None
+
+
+def update_user_profile(netid, phone_number, class_year):
+    """
+    Saves the fields a student can edit on their profile. None clears a
+    field. Returns True if the user's row was updated.
+    """
+    sql_command = """
+        UPDATE Users
+        SET phone_number = %s, class_year = %s, updated_at = CURRENT_TIMESTAMP
+        WHERE netid = %s;
+    """
+
+    conn = connect()
+    if conn:
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute(sql_command, (phone_number, class_year, netid))
+                updated = cursor.rowcount > 0
+                conn.commit()
+                return updated
+        except Exception as e:
+            print(f"Error updating profile: {e}")
+        finally:
+            conn.close()
+    else:
+        print("Connection not established.")
+    return False
+
+
+def count_rides_completed(netid):
+    """
+    Counts rides that have already happened that the user took part in: rides
+    they were accepted on, and rides they posted that someone joined.
+    """
+    sql_command = """
+        SELECT COUNT(*) FROM Rides
+        WHERE arrival_time < (NOW() AT TIME ZONE 'UTC')
+        AND (
+            (admin_netid = %s AND COALESCE(array_length(current_riders, 1), 0) > 0)
+            OR EXISTS (
+                SELECT 1 FROM RideRequests
+                WHERE RideRequests.ride_id = Rides.id
+                AND RideRequests.netid = %s
+                AND RideRequests.status = 'accepted'
+            )
+        );
+    """
+
+    conn = connect()
+    if conn:
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute(sql_command, (netid, netid))
+                return cursor.fetchone()[0]
+        except Exception as e:
+            print(f"Error counting completed rides: {e}")
+        finally:
+            conn.close()
+    else:
+        print("Connection not established.")
+    return 0
 
 
 if __name__ == "__main__":

@@ -58,10 +58,14 @@ def login():
     user_info = (
         _cas.authenticate()
     )  # This will redirect to CAS login page if not logged in
+    # create the user's profile row, or refresh their name and email
+    database.upsert_user(
+        user_info["netid"], user_info["displayname"], user_info["mail"]
+    )
+    # The landing page sends a same-site path so a search survives login.
     next_path = request.args.get("next", "/allrides")
-    if not next_path.startswith('/') or next_path.startswith('//'):
-        next_path = '/allrides'
-
+    if not next_path.startswith("/") or next_path.startswith("//"):
+        next_path = "/allrides"
     return redirect(f"{FRONTEND_URL}{next_path}")
 
 
@@ -78,6 +82,107 @@ def logout():
     """
     _cas.logout()
     return redirect("/")
+
+
+def profile_response(user_info):
+    """
+    The signed-in user's profile plus their completed-ride count. Creates the
+    profile row if they're still on a session from before profiles existed.
+    """
+    netid = user_info["netid"]
+    profile = database.get_user(netid)
+    if profile is None:
+        database.upsert_user(netid, user_info["displayname"], user_info["mail"])
+        profile = database.get_user(netid)
+    if profile is None:
+        return None
+    profile["rides_completed"] = database.count_rides_completed(netid)
+    return profile
+
+
+def parse_class_year(value):
+    """
+    Parses a class year like "2028". Returns (year, error); an empty value
+    clears the year.
+    """
+    if value in (None, ""):
+        return None, None
+    text = str(value).strip()
+    if not text.isdigit() or len(text) != 4:
+        return None, "Enter your class year as four digits, like 2028."
+    year = int(text)
+    this_year = datetime.now(timezone.utc).year
+    if not this_year - 10 <= year <= this_year + 8:
+        return None, f"Enter a class year between {this_year - 10} and {this_year + 8}."
+    return year, None
+
+
+@app.route("/api/profile", methods=["GET"])
+def get_profile():
+    """
+    Returns the signed-in user's profile.
+
+    Returns:
+        JSON: netid, display_name, email, phone_number, class_year and
+              rides_completed
+        500: if the profile can't be loaded
+    """
+    user_info = _cas.authenticate()
+    profile = profile_response(user_info)
+    if profile is None:
+        return jsonify({"success": False, "message": "Couldn't load your profile."}), 500
+    return jsonify(profile)
+
+
+@app.route("/api/profile", methods=["POST"])
+def update_profile():
+    """
+    Updates the signed-in user's phone number and class year. Name and email
+    come from CAS and can't be changed here.
+
+    Parameters:
+        phone_number: a US phone number, or "" to clear it
+        class_year: a four-digit year like 2028, or "" to clear it
+
+    Returns:
+        JSON: a success message and the updated profile
+        400: if the phone number or class year is invalid
+    """
+    user_info = _cas.authenticate()
+    data = request.get_json() or {}
+
+    raw_phone = (data.get("phone_number") or "").strip()
+    phone_number = None
+    if raw_phone:
+        phone_number = normalize_phone_number(raw_phone)
+        if not phone_number:
+            return (
+                jsonify(
+                    {"success": False, "message": "Please enter a valid 10-digit phone number."}
+                ),
+                400,
+            )
+
+    class_year, year_error = parse_class_year(data.get("class_year"))
+    if year_error:
+        return jsonify({"success": False, "message": year_error}), 400
+
+    # make sure the row exists (e.g. a session from before profiles existed)
+    if profile_response(user_info) is None or not database.update_user_profile(
+        user_info["netid"], phone_number, class_year
+    ):
+        return (
+            jsonify({"success": False, "message": "Couldn't save your profile."}),
+            400,
+        )
+
+    return jsonify(
+        {
+            "success": True,
+            "message": "Profile saved!",
+            "profile": profile_response(user_info),
+        }
+    )
 
 
 @app.route("/api/dashboard", methods=["GET"])
@@ -445,7 +550,7 @@ def deleteride():
         for rider in current_riders:
             netid = rider[0]
             mail = rider[2]
-            send_email_notification(netid, mail, subject, message)
+            send_email_notification(netid, mail, subject, message, ride_id=rideid)
 
         return jsonify({"success": True, "message": "Rideshare successfully deleted."})
 
@@ -494,7 +599,9 @@ def cancelriderequest():
                 + format_arrival_time(arrival_time)
                 + ".\n"
             )
-            send_email_notification(admin_netid, admin_email, subject, message)
+            send_email_notification(
+                admin_netid, admin_email, subject, message, ride_id=rideid
+            )
 
         return jsonify({"success": True, "message": "Rideshare request canceled."})
     except:
@@ -611,7 +718,9 @@ def accept_rider_and_notify(rideid, requester_id, full_name, mail, ride_text):
         message = (
             "Your request to join the Rideshare " + ride_text + " was recently accepted!\n"
         )
-        send_email_notification(requester_id, mail, subject, message)
+        send_email_notification(
+            requester_id, mail, subject, message, ride_id=rideid
+        )
     return accepted
 
 
@@ -626,7 +735,9 @@ def reject_rider_and_notify(rideid, requester_id, ride_text):
         return False
     subject = "🚗 Your request to join a Rideshare was declined"
     message = "Your request to join the Rideshare " + ride_text + " was declined.\n"
-    send_email_notification(requester_id, mail, subject, message)
+    send_email_notification(
+        requester_id, mail, subject, message, ride_id=rideid
+    )
     return True
 
 
@@ -645,7 +756,9 @@ def remove_rider_and_notify(rideid, requester_id, ride_text):
         + ride_text
         + ". You can request to join again from the dashboard.\n"
     )
-    send_email_notification(requester_id, mail, subject, message)
+    send_email_notification(
+        requester_id, mail, subject, message, ride_id=rideid
+    )
     return True
 
 
@@ -719,7 +832,11 @@ def requestride():
             if note:
                 message += "Their note: " + note + "\n"
             send_email_notification(
-                str(admin_info[0]), str(admin_info[1]), subject, message
+                str(admin_info[0]),
+                str(admin_info[1]),
+                subject,
+                message,
+                ride_id=rideid,
             )
         except:
             return (
@@ -824,13 +941,27 @@ def batchupdateriderequest():
             requester_id = rider.get("requester_id")
             full_name = rider.get("full_name")
             mail = rider.get("mail")
-            accept_rider_and_notify(rideid, requester_id, full_name, mail, ride_text)
+            if accept_rider_and_notify(
+                rideid, requester_id, full_name, mail, ride_text
+            ):
+                database.delete_join_request_notification(
+                    user_info["netid"], rideid, full_name
+                )
 
             if changedTime:
-                send_email_notification(requester_id, mail, time_subject, time_message)
+                send_email_notification(
+                    requester_id, mail, time_subject, time_message, ride_id=rideid
+                )
 
         for rider in data.get("rejecting_riders"):
-            reject_rider_and_notify(rideid, rider.get("requester_id"), ride_text)
+            requester_id = rider.get("requester_id")
+            full_name = rider.get("full_name")
+            if reject_rider_and_notify(rideid, requester_id, ride_text):
+                database.delete_join_request_notification(
+                    user_info["netid"],
+                    rideid,
+                    full_name or "",
+                )
 
         # The client sends everyone left in "Requests to Join", including riders
         # the poster just removed; only previously accepted riders are affected.
@@ -910,6 +1041,9 @@ def respondtorequest():
             if requester and accept_rider_and_notify(
                 rideid, requester_id, requester[1], requester[2], ride_text
             ):
+                database.delete_join_request_notification(
+                    user_info["netid"], rideid, requester[1]
+                )
                 return jsonify({"success": True, "message": "Rider accepted!"})
             return (
                 jsonify(
@@ -921,7 +1055,18 @@ def respondtorequest():
                 400,
             )
 
-        if reject_rider_and_notify(rideid, requester_id, ride_text):
+        pending = next(
+            (
+                r
+                for r in database.get_pending_requests(rideid)
+                if r[0] == requester_id
+            ),
+            None,
+        )
+        if pending and reject_rider_and_notify(rideid, requester_id, ride_text):
+            database.delete_join_request_notification(
+                user_info["netid"], rideid, pending[1]
+            )
             return jsonify({"success": True, "message": "Request rejected."})
         return (
             jsonify({"success": False, "message": "That request is no longer pending."}),
@@ -1052,15 +1197,16 @@ def to_location(location):
 
 
 
-def send_email_notification(netid, mail, subject, message):
+def send_email_notification(netid, mail, subject, message, ride_id=None):
     """
-    Sends email notifications
+    Sends email notifications and stores an in-app alert.
 
     Parameters:
-        netid: netid of sender
-        mail: email address of sender
+        netid: netid of recipient
+        mail: email address of recipient
         subject: subject of the email
         message: content of the email
+        ride_id: optional rideshare id for deep-linking the alert
 
     Returns:
         JSON: success
@@ -1070,7 +1216,7 @@ def send_email_notification(netid, mail, subject, message):
     # Add this message to notifications table. This happens even when emails
     # are off, so in-app notifications work locally too.
     try:
-        database.add_notification(netid, subject, message)
+        database.add_notification(netid, subject, message, ride_id=ride_id)
     except Exception as e:
         print(f"Error adding to notifications table: {e}")
 

@@ -52,7 +52,7 @@ def setup_database():
 def clean_tables():
     conn = database.connect()
     with conn.cursor() as cursor:
-        cursor.execute("TRUNCATE Notifications, RideRequests, Rides RESTART IDENTITY CASCADE;")
+        cursor.execute("TRUNCATE Notifications, RideRequests, Rides, Users RESTART IDENTITY CASCADE;")
     conn.commit()
     conn.close()
 

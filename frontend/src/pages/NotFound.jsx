@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { buttonClasses } from "../styles/buttonClasses";
 
+// No Figma frame for a bad URL. Centred in the content area, with the wordmark.
 const NotFound = () => {
   return (
     <div className="flex flex-col items-center text-center gap-6 mx-auto max-w-md px-gutter-mobile md:px-0 py-16 md:py-24">
