@@ -114,17 +114,21 @@ function NotifRow({ notif, onOpen }) {
   );
 }
 
-// Find the pending rider on a posted ride that matches this join-request alert.
-function matchPendingRider(notif, postedRides) {
-  if (!notif.ride_id || !postedRides) return null;
-  const ride = postedRides.find((r) => r.id === notif.ride_id);
-  if (!ride) return null;
-  const rider = (ride.requested_riders || []).find(([, fullName]) =>
-    notif.subject.includes(fullName)
+// Optional notification row for a live pending rider (unread styling / deep-link).
+function findJoinRequestNotif(allNotifs, rideId, fullName) {
+  return (
+    allNotifs.find(
+      (notif) =>
+        isActionableJoinRequest(notif) &&
+        Number(notif.ride_id) === Number(rideId) &&
+        notif.subject.includes(fullName)
+    ) ||
+    allNotifs.find(
+      (notif) =>
+        isActionableJoinRequest(notif) && notif.subject.includes(fullName)
+    ) ||
+    null
   );
-  if (!rider) return null;
-  const [netid, fullName, , note] = rider;
-  return { ride, netid, fullName, note };
 }
 
 export default function NotificationsModal({
@@ -200,23 +204,41 @@ export default function NotificationsModal({
     }
   };
 
+  // Root cause of missing Accept/Deny: Requests used to be driven only by
+  // notification rows matched to pending riders. Cleared/missing/unlinked
+  // alerts hid live join requests. Source of truth is requested_riders.
   const allNotifs = [...new_notifs, ...past_notifs];
-  const requestItems = [];
-  const rideNotifs = [];
+  const rideNotifs = allNotifs.filter((notif) => !isRequestNotif(notif));
+  const requestNotifs = allNotifs.filter(isRequestNotif);
 
-  for (const notif of allNotifs) {
-    if (isRequestNotif(notif)) {
-      const pending =
-        isActionableJoinRequest(notif) && postedRides !== null
-          ? matchPendingRider(notif, postedRides)
-          : isActionableJoinRequest(notif) && postedRides === null
-            ? undefined // still loading
-            : null;
-      requestItems.push({ notif, pending });
-    } else {
-      rideNotifs.push(notif);
+  const coveredJoinNotifIds = new Set();
+  const liveRequestItems = [];
+  if (postedRides) {
+    for (const ride of postedRides) {
+      for (const [netid, fullName, , note] of ride.requested_riders || []) {
+        const notif = findJoinRequestNotif(allNotifs, ride.id, fullName);
+        if (notif) coveredJoinNotifIds.add(notif.id);
+        liveRequestItems.push({
+          key: `${ride.id}:${netid}`,
+          notif,
+          pending: { ride, netid, fullName, note },
+        });
+      }
     }
   }
+
+  const otherRequestItems = requestNotifs
+    .filter((notif) => !coveredJoinNotifIds.has(notif.id))
+    .map((notif) => ({
+      key: `notif-${notif.id}`,
+      notif,
+      pending: null,
+    }));
+
+  const ridesLoading = postedRides === null;
+  const requestItems = ridesLoading
+    ? []
+    : [...liveRequestItems, ...otherRequestItems];
 
   const showRequests = tab === "all" || tab === "requests";
   const showRides = tab === "all" || tab === "rides";
@@ -225,16 +247,18 @@ export default function NotificationsModal({
   const isEmpty =
     !isLoading &&
     !error &&
+    !ridesLoading &&
     visibleRequests.length === 0 &&
     visibleRides.length === 0;
 
-  const openRide = (notif) => {
+  const openRide = (notif, rideId) => {
     onClose();
-    handleReadNotif(notif);
-    navigate(notif.ride_id ? `/myrides?ride=${notif.ride_id}` : "/myrides");
+    if (notif) handleReadNotif(notif);
+    const id = rideId ?? notif?.ride_id;
+    navigate(id ? `/myrides?ride=${id}` : "/myrides");
   };
 
-  const handleRespond = async (notif, pending, action) => {
+  const handleRespond = async (pending, action) => {
     if (!pending) return;
     const key = `${pending.ride.id}:${pending.netid}`;
     setRespondingTo(key);
@@ -339,61 +363,63 @@ export default function NotificationsModal({
                 />
               )}
 
-              {visibleRequests.length > 0 && (
+              {showRequests && (ridesLoading || visibleRequests.length > 0) && (
                 <section aria-labelledby={`${id}-requests`}>
                   {tab === "all" && (
                     <SectionHeading id={`${id}-requests`}>
                       Requests
                     </SectionHeading>
                   )}
-                  <ul className="flex flex-col gap-3">
-                    {visibleRequests.map(({ notif, pending }) => {
-                      const isUnread = notif.status !== "read";
-                      // pending === undefined: rides still loading for an actionable join
-                      if (pending === undefined) {
-                        return (
-                          <li key={notif.id}>
-                            <div className="animate-pulse h-24 bg-surface-subtle rounded-lg" />
-                          </li>
-                        );
-                      }
-                      if (pending) {
-                        return (
-                          <li
-                            key={notif.id}
-                            className={isUnread ? "" : "opacity-50"}
-                          >
-                            <RideRequestCard
-                              ride={pending.ride}
-                              fullName={pending.fullName}
-                              note={pending.note}
-                              compact
-                              showRide
-                              isResponding={
-                                respondingTo ===
-                                `${pending.ride.id}:${pending.netid}`
-                              }
-                              disabled={
-                                respondingTo !== null &&
-                                respondingTo !==
+                  {ridesLoading ? (
+                    <ul className="flex flex-col gap-3">
+                      {[0, 1].map((i) => (
+                        <li key={i}>
+                          <div className="animate-pulse h-24 bg-surface-subtle rounded-lg" />
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <ul className="flex flex-col gap-3">
+                      {visibleRequests.map(({ key, notif, pending }) => {
+                        if (pending) {
+                          const isUnread = !notif || notif.status !== "read";
+                          return (
+                            <li
+                              key={key}
+                              className={isUnread ? "" : "opacity-50"}
+                            >
+                              <RideRequestCard
+                                ride={pending.ride}
+                                fullName={pending.fullName}
+                                note={pending.note}
+                                compact
+                                showRide
+                                isResponding={
+                                  respondingTo ===
                                   `${pending.ride.id}:${pending.netid}`
-                              }
-                              onRespond={(action) =>
-                                handleRespond(notif, pending, action)
-                              }
-                            />
-                          </li>
+                                }
+                                disabled={
+                                  respondingTo !== null &&
+                                  respondingTo !==
+                                    `${pending.ride.id}:${pending.netid}`
+                                }
+                                onRespond={(action) =>
+                                  handleRespond(pending, action)
+                                }
+                              />
+                            </li>
+                          );
+                        }
+                        return (
+                          <NotifRow
+                            key={key}
+                            notif={notif}
+                            onOpen={() => openRide(notif)}
+                          />
                         );
-                      }
-                      return (
-                        <NotifRow
-                          key={notif.id}
-                          notif={notif}
-                          onOpen={openRide}
-                        />
-                      );
-                    })}
-                  </ul>
+                      })}
+                    </ul>
+                  )}
                 </section>
               )}
 
@@ -407,7 +433,7 @@ export default function NotificationsModal({
                       <NotifRow
                         key={notif.id}
                         notif={notif}
-                        onOpen={openRide}
+                        onOpen={() => openRide(notif)}
                       />
                     ))}
                   </ul>

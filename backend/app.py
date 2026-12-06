@@ -523,7 +523,7 @@ def deleteride():
         )
 
     try:
-        subject = "🚗 Your Rideshare has been canceled."
+        subject = "Your Rideshare has been canceled."
         formatted_arrival_time = data.get("formatted_arrival_time")
         origin_name = data.get("origin_name")
         destination_name = data.get("destination_name")
@@ -583,7 +583,7 @@ def cancelriderequest():
         if ride:
             admin_netid, admin_email, origin_name, destination_name, arrival_time = ride
             subject = (
-                "🚗 " + user_info["displayname"] + " canceled their request to join your Rideshare"
+                user_info["displayname"] + " canceled their request to join your Rideshare"
             )
             message = (
                 user_info["displayname"]
@@ -710,7 +710,7 @@ def accept_rider_and_notify(rideid, requester_id, full_name, mail, ride_text):
     """
     accepted = database.accept_ride_request(requester_id, full_name, mail, rideid)
     if accepted:
-        subject = "🚗 Your request to join a Rideshare was accepted!"
+        subject = "Your request to join a Rideshare was accepted!"
         message = (
             "Your request to join the Rideshare " + ride_text + " was recently accepted!\n"
         )
@@ -729,7 +729,7 @@ def reject_rider_and_notify(rideid, requester_id, ride_text):
     mail = database.reject_ride_request(requester_id, rideid)
     if mail is None:
         return False
-    subject = "🚗 Your request to join a Rideshare was declined"
+    subject = "Your request to join a Rideshare was declined"
     message = "Your request to join the Rideshare " + ride_text + " was declined.\n"
     send_email_notification(
         requester_id, mail, subject, message, ride_id=rideid
@@ -746,7 +746,7 @@ def remove_rider_and_notify(rideid, requester_id, ride_text):
     mail = database.remove_rider(requester_id, rideid)
     if mail is None:
         return False
-    subject = "🚗 You were removed from a Rideshare"
+    subject = "You were removed from a Rideshare"
     message = (
         "You were removed from the Rideshare "
         + ride_text
@@ -813,7 +813,7 @@ def requestride():
         try:
             admin_info = database.rideid_to_admin_id_email(rideid)
             subject = (
-                "🚗 " + user_info["displayname"] + " requested to join your Rideshare!"
+                user_info["displayname"] + " requested to join your Rideshare!"
             )
             message = (
                 user_info["displayname"]
@@ -909,7 +909,7 @@ def batchupdateriderequest():
         new_arrival_time = data.get("new_arrival_time")
 
         # For time only
-        time_subject = "🚗 The Arrival Time of your Rideshare has been changed!"
+        time_subject = "The Arrival Time of your Rideshare has been changed!"
         time_message = (
             "Your Rideshare from "
             + origin_name
