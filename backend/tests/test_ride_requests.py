@@ -86,7 +86,7 @@ def test_accept_then_remove_updates_rider_status(api, ride_id):
 
     assert rider_status(api, "rider", ride_id) == "removed"
     assert poster_lists(api, ride_id) == ([], [])
-    assert "🚗 You were removed from a Rideshare" in notification_subjects(api, "rider")
+    assert "You were removed from a Rideshare" in notification_subjects(api, "rider")
 
 
 def test_remove_then_reject_before_saving_rejects_rider(api, ride_id):
@@ -97,7 +97,7 @@ def test_remove_then_reject_before_saving_rejects_rider(api, ride_id):
 
     assert rider_status(api, "rider", ride_id) == "rejected"
     assert poster_lists(api, ride_id) == ([], [])
-    assert "🚗 Your request to join a Rideshare was declined" in notification_subjects(
+    assert "Your request to join a Rideshare was declined" in notification_subjects(
         api, "rider"
     )
 
@@ -207,10 +207,10 @@ def test_respond_to_request_accept_and_reject(api, ride_id):
     assert not any(
         "requested to join" in s for s in notification_subjects(api, "poster")
     )
-    assert "🚗 Your request to join a Rideshare was accepted!" in notification_subjects(
+    assert "Your request to join a Rideshare was accepted!" in notification_subjects(
         api, "rider"
     )
-    assert "🚗 Your request to join a Rideshare was declined" in notification_subjects(
+    assert "Your request to join a Rideshare was declined" in notification_subjects(
         api, "rider2"
     )
 
@@ -281,12 +281,12 @@ def test_full_request_accept_remove_rerequest_cancel_cycle(api, ride_id):
     assert poster_lists(api, ride_id) == ([], [])
 
     assert notification_subjects(api, "rider") == [
-        "🚗 You were removed from a Rideshare",
-        "🚗 Your request to join a Rideshare was accepted!",
+        "You were removed from a Rideshare",
+        "Your request to join a Rideshare was accepted!",
     ]
     # The first "requested to join" alert is removed when the poster accepts;
     # only the second request (canceled before accept) remains, plus cancel.
     assert notification_subjects(api, "poster") == [
-        "🚗 Rae Rider canceled their request to join your Rideshare",
-        "🚗 Rae Rider requested to join your Rideshare!",
+        "Rae Rider canceled their request to join your Rideshare",
+        "Rae Rider requested to join your Rideshare!",
     ]

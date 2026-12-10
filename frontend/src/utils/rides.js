@@ -86,7 +86,23 @@ export const getViewerRole = (ride, netid, requestStatuses) => {
 };
 
 // Quick-filter chips on Home. Each one is applied as a search term.
-export const QUICK_FILTERS = ["JFK", "Junction", "Penn"];
+export const QUICK_FILTERS = [
+  "JFK",
+  "Junction",
+  "Penn Station NY",
+  "Newark",
+  "Philly",
+];
+
+// Chip queries that need aliases / multi-phrase matching instead of
+// requiring every whitespace-separated word.
+const SEARCH_ALIASES = {
+  // Penn Station only (not bare "Penn" / Penn Museum / UPenn).
+  "penn station ny": ["penn station", "pennsylvania station"],
+  "penn station": ["penn station", "pennsylvania station"],
+  // Philly ↔ Philadelphia / PHL, same idea as airport aliases.
+  philly: ["philly", "philadelphia", "phl"],
+};
 
 // Text a ride can be found by: places (plus airport codes like "EWR"),
 // the poster, and the day and time.
@@ -105,11 +121,17 @@ const getSearchText = (ride) => {
   return parts.join(" ").toLowerCase();
 };
 
-// True when every word of the query appears somewhere in the ride's text.
+// True when the query matches the ride. Most queries require every word to
+// appear; a few chips (Penn Station NY, Philly) use aliases above.
 export const rideMatchesSearch = (ride, query) => {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return true;
+  const q = query.toLowerCase().trim();
+  if (!q) return true;
   const text = getSearchText(ride);
+  const aliases = SEARCH_ALIASES[q];
+  if (aliases) {
+    return aliases.some((alias) => text.includes(alias));
+  }
+  const words = q.split(/\s+/).filter(Boolean);
   return words.every((word) => text.includes(word));
 };
 
